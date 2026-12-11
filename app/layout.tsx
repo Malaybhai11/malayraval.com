@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { github, linkedin, origin } from "./data";
 import "./site.css";
+import { Signature } from "./signature";
 
 const description = "Malay Raval builds developer tools and business software. Explore KeyKing, Marshell, Ledgion and more.";
 export const metadata: Metadata = {
@@ -32,7 +33,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
       </header>
       {children}
       <footer className="site-footer wrap">
-        <span>Malay Raval</span>
+        <Signature />
         <div><a href={github}>GitHub <span aria-hidden="true">↗</span></a><a href={linkedin}>LinkedIn <span aria-hidden="true">↗</span></a></div>
         <a href="#top" className="to-top" aria-label="Back to top">↑</a>
       </footer>

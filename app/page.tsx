@@ -4,6 +4,7 @@ import Link from "next/link";
 import { email, github, linkedin } from "./data";
 import { notes } from "./notes/data";
 import { Work } from "./work";
+import { LinkPreview } from "./link-preview";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -19,8 +20,8 @@ export default function Home() {
           </div>
         </div>
         <div className="bio">
-          <p>I build software systems, not just code. At <a href="https://ledgion.in/">Ledgion</a>, I’m building software for teams that have outgrown spreadsheets.</p>
-          <p>Outside that, I build the developer tools I want to use: <Link href="/projects/keyking/">KeyKing</Link> for routing AI requests locally and <Link href="/projects/marshell/">Marshell</Link> for keeping terminal-based coding agents together.</p>
+          <p>I build software systems, not just code. At <LinkPreview href="https://ledgion.in/" slug="ledgion-hrms">Ledgion</LinkPreview>, I’m building software for teams that have outgrown spreadsheets.</p>
+          <p>Outside that, I build the developer tools I want to use: <LinkPreview href="/projects/keyking/" slug="keyking">KeyKing</LinkPreview> for routing AI requests locally and <LinkPreview href="/projects/marshell/" slug="marshell">Marshell</LinkPreview> for keeping terminal-based coding agents together.</p>
         </div>
         <div className="social-links" aria-label="Find me elsewhere">
           <a href={github}>GitHub <span aria-hidden="true">↗</span></a>

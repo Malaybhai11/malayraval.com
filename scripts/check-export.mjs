@@ -8,6 +8,9 @@ assert.ok(readFileSync("out/malay-raval.webp").subarray(8, 12).equals(Buffer.fro
 assert.match(home, /malay@ledgion\.in/);
 assert.match(home, /https:\/\/malayraval\.com\/social\.png/);
 const slugs = ["keyking", "marshell", "ledgion-hrms", "ledgion-campus", "synapse"];
+assert.match(home, /class="signature" role="img" aria-label="Malay Raval"/);
+assert.equal((home.match(/class="link-preview-card"/g) || []).length, 3);
+assert.equal((home.match(/class="project-plane"/g) || []).length, slugs.length);
 for (const slug of slugs) {
   assert.ok(home.includes("/projects/" + slug + "/"), "Missing project link: " + slug);
   assert.match(content("projects/" + slug + "/index.html"), /What I built/);
