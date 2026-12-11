@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { projects } from "../../data";
-import { Glyph } from "../../glyph";
+import { ProjectLogo } from "../../project-logo";
 import { projectScreens, projectScreenPath } from "../../project-screens";
 
 export const dynamicParams = false;
@@ -26,7 +26,7 @@ export default async function ProjectPage({params}: Props) {
     <Link className="text-link breadcrumb" href="/#work">← All work</Link>
     <header className="detail-header">
       <div><p className="eyebrow">{p.group} <span className="sep">/</span> {p.label}</p><h1>{p.title}</h1><p className="intro">{p.headline}</p></div>
-      <div className={"detail-glyph glyph-"+p.glyph}><Glyph kind={p.glyph}/></div>
+      <ProjectLogo project={p} large />
     </header>
     <figure className="project-screen">
       <a className="project-screen-link" href={projectScreenPath(p.slug)} aria-label={`Open full-size ${p.title} screenshot`}>

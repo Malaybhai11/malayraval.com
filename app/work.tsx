@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { categories, projects } from "./data";
-import { Glyph } from "./glyph";
+import { ProjectLogo } from "./project-logo";
 import { projectScreens, projectScreenPath } from "./project-screens";
 
 export function Work() {
@@ -29,7 +29,7 @@ export function Work() {
                 <Image src={projectScreenPath(project.slug)} width={projectScreens[project.slug].width} height={projectScreens[project.slug].height} alt="" sizes="(max-width: 600px) 90vw, 350px" />
               </div>
               <div className="project-card-copy">
-                <span className={`project-glyph glyph-${project.glyph}`}><Glyph kind={project.glyph} /></span>
+                <ProjectLogo project={project} />
                 <div className="project-text">
                   <div className="project-heading"><h3>{project.title}</h3><span className="project-arrow" aria-hidden="true">↗</span></div>
                   <p>{project.summary}</p>

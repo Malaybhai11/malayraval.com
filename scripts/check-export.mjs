@@ -17,6 +17,10 @@ for (const slug of slugs) {
   const image = readFileSync("out" + asset);
   assert.equal(image.subarray(8, 12).toString(), "WEBP");
   assert.ok(image.byteLength < 250_000, "Oversized project image: " + slug);
+  const logo = "/project-logos/" + slug + ".webp";
+  assert.ok(home.includes(logo), "Missing card logo: " + slug);
+  assert.ok(content("projects/" + slug + "/index.html").includes(logo), "Missing detail logo: " + slug);
+  assert.equal(readFileSync("out" + logo).subarray(8, 12).toString(), "WEBP");
   assert.ok(content("sitemap.xml").includes("https://malayraval.com/projects/" + slug + "/"));
 }
 assert.match(content("projects/marshell/index.html"), /https:\/\/github\.com\/Marshell-Workspace\/Marshell/);
