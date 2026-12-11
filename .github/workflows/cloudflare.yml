@@ -1,0 +1,52 @@
+name: Portfolio
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portfolio-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run deploy:check
+      - name: Deploy and verify production
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID before deploying."
+            exit 1
+          fi
+          printf "%s\n" "$GITHUB_SHA" > out/release.txt
+          npm run deploy
+          for attempt in $(seq 1 18); do
+            if curl -fsS --max-time 10 "https://malayraval.com/release.txt" | grep -Fx "$GITHUB_SHA" >/dev/null &&
+               curl -fsS --max-time 10 "https://malayraval.com/" | grep -F 'Malay Raval' >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Could not confirm that malayraval.com serves this commit over HTTPS."
+          exit 1
+        # Run from the checked-out commit; no deployment credential is exposed to PRs.
