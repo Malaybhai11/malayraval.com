@@ -348,3 +348,56 @@ ul { list-style: none; margin: 0; padding: 0; }
   .signature:hover path { animation: sign-name var(--ink-time) ease-out var(--ink-delay) both; }
   @keyframes sign-name { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
 }
+
+/* Labs: a compact trace console inside the paper layout. */
+.lab-section { margin-block: 1.75rem 2.5rem; scroll-margin-top: 12px; }
+.lab-section + .lab-section { border-top: 1px solid var(--line); padding-top: 1.65rem; }
+.lab-heading h2 { margin-top: .32rem; font-size: clamp(1.3rem, 5vw, 1.7rem); letter-spacing: -.035em; }
+.lab-section > p, .lab-home-intro { max-width: 62ch; margin: .48rem 0 .9rem; color: var(--muted); font-size: .91rem; }
+.lab-related { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; margin-top: .3rem; font-size: .86rem; }
+.demo-console {
+  --console-line: #3b4543;
+  --console-ink: #eff0e9;
+  --console-muted: #b9c4bc;
+  color: var(--console-ink);
+  background: #192521;
+  border: 1px solid #111d19;
+  border-radius: 12px;
+  box-shadow: inset 0 1px #ffffff14, 0 8px 16px -10px #15241b66;
+  overflow: hidden;
+}
+.demo-console :focus-visible { outline: 2px solid #cee9b5; outline-offset: 2px; }
+.demo-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .65rem; padding: .66rem .88rem; border-bottom: 1px solid var(--console-line); font: 600 .76rem/1.35 var(--mono); }
+.demo-tag { display: inline-block; padding: .18rem .36rem; border: 1px solid var(--console-line); border-radius: 4px; color: var(--console-muted); white-space: nowrap; font-size: .64rem; }
+.demo-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .34rem .6rem; align-items: end; padding: .8rem .86rem; }
+.demo-controls label { grid-column: 1 / -1; color: var(--console-muted); font-size: .76rem; }
+.demo-controls select, .demo-run { min-height: 44px; min-width: 0; border-radius: 6px; font: 600 .83rem/1.35 system-ui, sans-serif; }
+.demo-controls select { width: 100%; padding: .38rem .47rem; color-scheme: dark; color: var(--console-ink); background: #25332d; border: 1px solid #53635b; }
+.demo-run { display: inline-flex; justify-content: center; align-items: center; gap: .38rem; padding: .44rem .68rem; border: 1px solid transparent; color: #162318; background: #d3eac1; cursor: pointer; }
+.demo-run:hover:not(:disabled) { background: #e9f5df; }
+.demo-run:disabled { opacity: .72; cursor: wait; }
+.demo-idle, .demo-trace, .demo-evidence, .demo-review { margin: 0 .86rem; padding: .68rem 0 .8rem; border-top: 1px solid var(--console-line); }
+.demo-idle, .demo-review { color: var(--console-muted); font-size: .8rem; }
+.demo-trace { list-style: none; min-height: 11rem; }
+.demo-trace li, .demo-review { display: flex; align-items: flex-start; gap: .6rem; }
+.demo-trace li + li { margin-top: .64rem; }
+.demo-trace strong, .demo-review strong { display: block; color: var(--console-ink); font-size: .84rem; line-height: 1.35; }
+.demo-trace small, .demo-review small { display: block; color: var(--console-muted); font-size: .76rem; line-height: 1.45; margin-top: .1rem; }
+.demo-code { flex: 0 0 auto; min-width: 2.6rem; padding: .14rem .35rem; border-radius: 4px; text-align: center; font: 600 .73rem/1.5 var(--mono); }
+.demo-state-route { color: #c4ddeb; background: #2a4144; }
+.demo-state-ok { color: #d2edc4; background: #365131; }
+.demo-state-warn { color: #ffe4a8; background: #52452d; }
+.demo-state-stop { color: #ffd1cf; background: #593c3e; }
+.demo-evidence { font-size: .8rem; color: var(--console-muted); }
+.demo-evidence strong { color: var(--console-ink); }
+.demo-evidence ul { display: flex; flex-wrap: wrap; gap: .36rem; margin-top: .4rem; }
+.demo-evidence li { padding: .2rem .4rem; color: var(--console-ink); background: #263630; border: 1px solid var(--console-line); border-radius: 4px; font: .77rem/1.4 var(--mono); }
+@media (min-width: 540px) {
+  .demo-controls { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .demo-controls label { grid-column: auto; }
+}
+@media (max-width: 539px) {
+  .site-header nav { gap: clamp(.55rem, 3vw, 1rem); }
+  .site-header nav a { font-size: .81rem; }
+  .site-footer div { column-gap: .65rem; }
+}

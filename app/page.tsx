@@ -5,6 +5,7 @@ import { email, github, linkedin } from "./data";
 import { notes } from "./notes/data";
 import { Work } from "./work";
 import { LinkPreview } from "./link-preview";
+import { FailoverDemo } from "./labs/demos";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -36,6 +37,15 @@ export default function Home() {
           <a className="text-link" href={github + "?tab=repositories"}>GitHub repos <span aria-hidden="true">↗</span></a>
         </div>
         <Work />
+      </section>
+
+      <section id="featured-lab" className="section" aria-labelledby="featured-lab-heading">
+        <div className="section-title">
+          <h2 id="featured-lab-heading">Try KeyKing failover</h2>
+          <Link className="text-link" href="/labs/">All demos <span aria-hidden="true">→</span></Link>
+        </div>
+        <p className="lab-home-intro">See where a request goes when the first provider hits a rate limit.</p>
+        <FailoverDemo />
       </section>
 
       <section id="notes" className="section" aria-labelledby="notes-heading">

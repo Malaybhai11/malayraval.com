@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/check-export.mjs",
+    "test": "node --test scripts/labs.test.mjs && node scripts/check-export.mjs",
     "deploy:check": "wrangler deploy --dry-run",
     "deploy": "wrangler deploy",
     "deploy:production": "node scripts/stamp-release.mjs && wrangler deploy"

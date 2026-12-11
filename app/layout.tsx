@@ -27,6 +27,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
         </Link>
         <nav aria-label="Main navigation">
           <Link href="/#work">Work</Link>
+          <Link href="/labs/">Labs</Link>
           <Link href="/notes/">Notes</Link>
           <Link href="/#contact">Contact</Link>
         </nav>
@@ -34,7 +35,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
       {children}
       <footer className="site-footer wrap">
         <Signature />
-        <div><a href={github}>GitHub <span aria-hidden="true">↗</span></a><a href={linkedin}>LinkedIn <span aria-hidden="true">↗</span></a></div>
+        <div><Link href="/now/">Now</Link><a href={github}>GitHub <span aria-hidden="true">↗</span></a><a href={linkedin}>LinkedIn <span aria-hidden="true">↗</span></a></div>
         <a href="#top" className="to-top" aria-label="Back to top">↑</a>
       </footer>
     </body></html>

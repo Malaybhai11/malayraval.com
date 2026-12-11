@@ -6,6 +6,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: origin + "/" },
     ...projects.map(({ slug }) => ({ url: origin + "/projects/" + slug + "/" })),
+    { url: origin + "/labs/" },
+    { url: origin + "/now/" },
     { url: origin + "/notes/" },
     ...notes.map(({ slug }) => ({ url: origin + "/notes/" + slug + "/" })),
   ];

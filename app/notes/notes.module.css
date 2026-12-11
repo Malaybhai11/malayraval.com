@@ -1,0 +1,67 @@
+.group + .group {
+  margin-top: 1.65rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.5rem;
+}
+
+.group h2 {
+  margin-bottom: .35rem;
+  font-size: 1.23rem;
+  letter-spacing: -.025em;
+}
+
+.group > p {
+  margin-bottom: .55rem;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.rowCopy {
+  display: grid;
+  gap: .15rem;
+}
+
+.rowDescription {
+  color: var(--muted);
+  font-size: .83rem;
+  line-height: 1.45;
+}
+
+.date {
+  display: inline-block;
+  margin-top: .8rem;
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.trace {
+  margin: 1.3rem 0;
+}
+
+.trace img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.trace figcaption {
+  margin-top: .55rem;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1.1rem;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

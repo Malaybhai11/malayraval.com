@@ -27,7 +27,23 @@ for (const slug of slugs) {
   assert.ok(content("sitemap.xml").includes("https://malayraval.com/projects/" + slug + "/"));
 }
 assert.match(content("projects/marshell/index.html"), /https:\/\/github\.com\/Marshell-Workspace\/Marshell/);
-assert.match(content("notes/index.html"), /Build notes/);
+assert.match(content("notes/index.html"), /Build notes/i);
+assert.match(home, /href="\/labs\/"/);
+assert.match(home, /href="\/now\/"/);
+assert.match(home, /Try KeyKing failover/);
+assert.match(content("labs/index.html"), /From raw punches to review/);
+assert.match(content("labs/index.html"), /Both unavailable/);
+assert.match(content("now/index.html"), /<time dateTime="2026-12-11"/i);
+assert.match(content("now/index.html"), /Ledgion/);
+for (const format of ["Ship notes", "Deep dives"]) assert.ok(content("notes/index.html").includes(format));
+for (const slug of ["keyking-provider-failover", "portfolio-preview-motion"]) {
+  assert.ok(content("notes/index.html").includes("/notes/" + slug + "/"));
+  assert.ok(content("notes/" + slug + "/index.html").includes('rel="canonical" href="https://malayraval.com/notes/' + slug + '/"'));
+  assert.ok(content("sitemap.xml").includes("https://malayraval.com/notes/" + slug + "/"));
+}
+for (const route of ["labs", "now"]) {
+  assert.ok(content("sitemap.xml").includes("https://malayraval.com/" + route + "/"));
+}
 for (const slug of ["one-local-gateway", "from-attendance-to-payroll"]) {
   assert.ok(home.includes("/notes/" + slug + "/"), "Missing note link: " + slug);
   assert.match(content("notes/" + slug + "/index.html"), /Explore/);
@@ -37,4 +53,4 @@ assert.match(content("404.html"), /Page not found/);
 assert.match(content("robots.txt"), /https:\/\/malayraval\.com\/sitemap\.xml/);
 assert.match(content("_headers"), /X-Content-Type-Options: nosniff/);
 assert.equal(readFileSync("out/social.png").subarray(1,4).toString(),"PNG");
-console.log("Static export OK: homepage, five projects, two notes, 404, SEO, and headers.");
+console.log("Static export OK: home, projects, notes, labs, now, 404, SEO, and headers.");
