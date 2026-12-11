@@ -11,6 +11,12 @@ const slugs = ["keyking", "marshell", "ledgion-hrms", "ledgion-campus", "synapse
 for (const slug of slugs) {
   assert.ok(home.includes("/projects/" + slug + "/"), "Missing project link: " + slug);
   assert.match(content("projects/" + slug + "/index.html"), /What I built/);
+  const asset = "/project-screens/" + slug + ".webp";
+  assert.ok(home.includes(asset), "Missing project card screenshot: " + slug);
+  assert.ok(content("projects/" + slug + "/index.html").includes('href="' + asset + '"'));
+  const image = readFileSync("out" + asset);
+  assert.equal(image.subarray(8, 12).toString(), "WEBP");
+  assert.ok(image.byteLength < 250_000, "Oversized project image: " + slug);
   assert.ok(content("sitemap.xml").includes("https://malayraval.com/projects/" + slug + "/"));
 }
 assert.match(content("projects/marshell/index.html"), /https:\/\/github\.com\/Marshell-Workspace\/Marshell/);

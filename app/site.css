@@ -192,3 +192,17 @@ ul { list-style: none; margin: 0; padding: 0; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
 }
+
+/* Actual screenshots stay uncropped on the project detail route. */
+.project-list .project { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
+.project-thumb { aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; border-bottom: 1px solid var(--line); background: #f1f0eb; }
+.project-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.project-thumb-keyking { background: #101a2a; }
+.project-thumb-marshell { background: #151518; }
+.project-card-copy { display: grid; grid-template-columns: 33px minmax(0, 1fr); gap: .64rem; padding: .72rem; }
+.project-card-copy .project-glyph { height: 33px; }
+.project-card-copy .project-glyph svg { width: 21px; }
+.project-screen { margin: 0 0 1.6rem; }
+.project-screen-link { display: block; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--surface); }
+.project-screen-link img { display: block; width: 100%; height: auto; }
+.project-screen figcaption { margin-top: .5rem; font-size: .79rem; color: var(--muted); }
