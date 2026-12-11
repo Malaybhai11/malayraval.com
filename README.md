@@ -2,7 +2,7 @@
 
 A static Next.js App Router portfolio. The project index and case notes are in
 `app/data.ts`. Colors and layout live in `app/site.css`. No database or runtime
-secrets are needed. The illustrated diagram is inline SVG.
+secrets are needed. Project marks are SVG.
 
 ## Develop and test
 
@@ -20,17 +20,18 @@ npm run deploy:check
 
 ## Production
 
-`wrangler.jsonc` binds the static-assets Worker named `malayraval-portfolio` to
-`malayraval.com`. Do not attach `www` or alter mail records through this project.
+Cloudflare Workers Builds is the only production deployer for this portfolio.
+The Worker is `malayraval-portfolio` and the GitHub repository is
+`Malaybhai11/malayraval.com`. The production branch is `main`; preview
+builds are disabled. Cloudflare's build command is `npm run build && npm test`
+and its deploy command is `npm run deploy:production`.
 
-GitHub Actions builds and checks pull requests without deployment credentials.
-Pushes to `main` and manual runs on `main` deploy and verify the exact Git commit
-over HTTPS. Configure the repository variable `CLOUDFLARE_ACCOUNT_ID` and the
-encrypted repository secret `CLOUDFLARE_API_TOKEN`. Use a restricted Cloudflare
-token with Workers Scripts edit access for the owning account, Zone read and
-Workers Routes write for this zone; use DNS read to inspect records. Never put
-the token in source or frontend environment variables. The workflow reports a
-clear error until the secret and variable exist. Do not add a second automatic
-deployment for the same branch. To re-run production, use the Portfolio workflow
-on `main`. Roll back by reverting the bad commit and pushing the revert to
-`main`; do not force-push to recover a deployment.
+The deploy command adds `/release.txt` containing the exact commit before
+uploading `out/` to the Worker. `wrangler.jsonc` attaches only
+`malayraval.com`. Do not change `www` or any mail records in this project.
+
+GitHub Actions validates pull requests and pushes but does not deploy. It
+requires no Cloudflare secret. Do not add a second automatic deployer to
+`main`. After deploying, compare `https://malayraval.com/release.txt` with
+the intended SHA and check the home page over HTTPS. To undo a release,
+revert the bad commit on `main` and let Cloudflare build the revert.

@@ -1,6 +1,12 @@
 import type { MetadataRoute } from "next";
 import { origin, projects } from "./data";
+import { notes } from "./notes/data";
 export const dynamic = "force-static";
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{url:origin+"/"},...projects.map(p=>({url:origin+"/projects/"+p.slug+"/"}))];
+  return [
+    { url: origin + "/" },
+    ...projects.map(({ slug }) => ({ url: origin + "/projects/" + slug + "/" })),
+    { url: origin + "/notes/" },
+    ...notes.map(({ slug }) => ({ url: origin + "/notes/" + slug + "/" })),
+  ];
 }

@@ -20,9 +20,9 @@ export default async function ProjectPage({params}: Props) {
   if (!p) notFound();
   const next=projects[(projects.indexOf(p)+1)%projects.length];
   return <main id="content" className="detail wrap">
-    <div id="top"><Link className="text-link" href="/#work">← All work</Link></div>
+    <Link className="text-link breadcrumb" href="/#work">← All work</Link>
     <header className="detail-header">
-      <div><p className="eyebrow">{p.group} <span className="sep">/</span> {p.label}</p><h1>{p.title}<span>.</span></h1><p className="intro">{p.headline}</p></div>
+      <div><p className="eyebrow">{p.group} <span className="sep">/</span> {p.label}</p><h1>{p.title}</h1><p className="intro">{p.headline}</p></div>
       <div className={"detail-glyph glyph-"+p.glyph}><Glyph kind={p.glyph}/></div>
     </header>
     <div className="detail-body">

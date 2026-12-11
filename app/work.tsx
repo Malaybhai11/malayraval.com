@@ -7,21 +7,31 @@ import { Glyph } from "./glyph";
 
 export function Work() {
   const [selected, setSelected] = useState<(typeof categories)[number]>("All work");
-  const visible = projects.filter(p => selected === "All work" || p.group === selected);
-  return <>
-    <div className="filters" role="group" aria-label="Filter projects">
-      {categories.map(c => <button type="button" key={c} onClick={() => setSelected(c)} aria-pressed={selected === c}>{c}</button>)}
-    </div>
-    <p className="sr-only" role="status">{visible.length} {visible.length === 1 ? "project" : "projects"}</p>
-    <ol className="project-list">
-      {visible.map(p => <li key={p.slug}>
-        <Link href={"/projects/" + p.slug + "/"} className="project">
-          <span className="project-index">{String(projects.indexOf(p) + 1).padStart(2, "0")}</span>
-          <span className={"project-glyph glyph-" + p.glyph}><Glyph kind={p.glyph}/></span>
-          <div className="project-text"><span className="project-label">{p.group} / {p.label}</span><h3>{p.title}</h3><p>{p.summary}</p></div>
-          <span className="project-arrow" aria-hidden="true">↗</span>
-        </Link>
-      </li>)}
-    </ol>
-  </>;
+  const visible = projects.filter((project) => selected === "All work" || project.group === selected);
+
+  return (
+    <>
+      <div className="filters" role="group" aria-label="Filter projects">
+        {categories.map((category) => (
+          <button type="button" key={category} onClick={() => setSelected(category)} aria-pressed={selected === category}>
+            {category}
+          </button>
+        ))}
+      </div>
+      <p className="sr-only" role="status">{visible.length} {visible.length === 1 ? "project" : "projects"}</p>
+      <ul className="project-list">
+        {visible.map((project) => (
+          <li key={project.slug}>
+            <Link href={`/projects/${project.slug}/`} className="project">
+              <span className={`project-glyph glyph-${project.glyph}`}><Glyph kind={project.glyph} /></span>
+              <div className="project-text">
+                <div className="project-heading"><h3>{project.title}</h3><span className="project-arrow" aria-hidden="true">↗</span></div>
+                <p>{project.summary}</p>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }
