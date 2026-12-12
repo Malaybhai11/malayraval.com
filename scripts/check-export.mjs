@@ -13,9 +13,13 @@ assert.equal(profile.mainEntity.url, "https://malayraval.com/");
 assert.equal(profile.mainEntity.sameAs.length, 2);
 assert.match(home, /href="#featured-lab"/);
 assert.match(home, /id="featured-lab"/);
-assert.match(home, /class="mini-trace"/);
-assert.match(home, /Mock providers/);
-assert.match(home, /Fallback responds/);
+assert.match(home, /class="seated-stage"/);
+assert.match(home, /src="\/malay-seated.webp"/);
+assert.match(home, /KeyKing Desktop Priority Routing screen/);
+assert.doesNotMatch(home, /class="mini-trace"/);
+const seated = readFileSync("out/malay-seated.webp");
+assert.equal(seated.subarray(8, 12).toString(), "WEBP");
+assert.ok(seated.byteLength < 160_000, "Portrait must remain lightweight");
 for (const [slug, id, note] of [
   ["keyking", "keyking", "keyking-provider-failover"],
   ["ledgion-hrms", "attendance", "from-attendance-to-payroll"],
