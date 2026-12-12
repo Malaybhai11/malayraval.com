@@ -49,7 +49,7 @@ test("the production stage rejects every API request even with variables set",as
   const {build}=await import("esbuild");
   const {readFileSync}=await import("node:fs");
   const config=JSON.parse(readFileSync("wrangler.jsonc","utf8"));
-  assert.ok(["worker/stage.ts","worker/owner.ts"].includes(config.main));
+  assert.ok(["worker/stage.ts","worker/owner.ts","worker/configuration.ts"].includes(config.main));
   assert.deepEqual(config.assets.run_worker_first,["/api/ask-malay"]);
   assert.equal(config.assets.binding,"ASSETS");
   assert.deepEqual(config.durable_objects.bindings,[{name:"ASK_GLOBAL_BUDGET",class_name:"AskBudget"}]);
@@ -129,4 +129,26 @@ test("owner probe is time-boxed, fixed input and atomically one-shot even under 
     assert.equal((await expired.probe(token)).status,503);
     assert.equal(expired.calls.length,0);
   } finally {await expired.dispose()}
+});
+
+test("guarded setup checks expose only a single generic enum and cannot contact providers",async()=>{
+  const {build}=await import("esbuild");
+  const {randomBytes,createHash}=await import("node:crypto");
+  const code=(await build({entryPoints:["worker/configuration.ts"],bundle:true,format:"esm",write:false})).outputFiles[0].text;
+  assert.doesNotMatch(code,/decrypt|api\.openai|groq\.com|keyking-sdk|console\./i);
+  const {default:handler}=await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"));
+  const token=randomBytes(32).toString("hex");
+  const grant=JSON.stringify({authorization:"structure-only",digest:createHash("sha256").update(token).digest("hex"),
+    from:new Date(Date.now()-5000).toISOString(),until:new Date(Date.now()+85000).toISOString()});
+  const env={ASK_SETUP_GRANT:grant,ASK_VAULT:"KK_VAULT_"+"Z".repeat(180),ASK_PASSWORD:"!a".repeat(24),ASK_GLOBAL_BUDGET:{getByName:()=>null}};
+  const run=async(overrides={},proof=token,ip="192.0.2.1")=>handler.fetch(new Request("https://malayraval.com/api/ask-malay",{
+    method:"POST",headers:{"CF-Connecting-IP":ip,"X-Ask-Mode":"owner-setup-v1",Authorization:"Bearer "+proof},
+  }),{...env,...overrides});
+  assert.equal((await run({},"0".repeat(64))).status,503);
+  assert.deepEqual(await (await run()).json(),{problem:"ok"});
+  assert.deepEqual(await (await run({},token,"")).json(),{problem:"header"});
+  assert.deepEqual(await (await run({ASK_PASSWORD:"test"})).json(),{problem:"password_policy"});
+  assert.deepEqual(await (await run({ASK_VAULT:"invalid"})).json(),{problem:"vault_format"});
+  assert.deepEqual(await (await run({ASK_VAULT:"invalid",ASK_PASSWORD:"test"})).json(),{problem:"credentials"});
+  assert.deepEqual(await (await run({ASK_GLOBAL_BUDGET:null})).json(),{problem:"binding"});
 });
