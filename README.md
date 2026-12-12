@@ -63,13 +63,15 @@ The optional `wrangler.ask.jsonc` is NOT used by the production deploy command.
 Keep it that way unless separately approved. Do not run an ad-hoc deploy.
 
 1. Rotate any previously exposed credentials. Use dedicated, project-scoped
-   OpenAI and Groq keys; restrict allowed models, hard provider budgets and rate
+   Inception credentials; restrict allowed models, hard provider budgets and rate
    limits. A spending alert is not a hard cap. If you cannot enforce the approved
    limits, leave live operation off. Check provider data retention and your
    Cloudflare plan, CPU limits and spending controls. A vault format check
    cannot verify financial limits or whether provider credentials work.
-2. In KeyKing export a new two-entry vault containing exactly one **OpenAI**
-   and one **Groq** key, no personal or other providers. Use a unique random
+2. In KeyKing export a vault with exactly one **Inception** key. Prefer a
+   dedicated vault. Unrelated providers are not routed to: one explicit SDK
+   tier, one matching key, one attempt. Duplicate matches fail closed.
+   Use a unique random
    password and store it in a password manager. Use the exact nonempty vault
    passphrase (up to 1,024 characters). No trimming, padding or minimum length
    beyond the nonempty check. The deployed SDK still has to decrypt the vault.
@@ -116,17 +118,16 @@ does not authorize public use.
 
 Only for the reviewed optional profile with no probe fields: `ASK_ENABLED=yes`,
 `ASK_PROVIDER_SPEND_CAP_CONFIRMED=yes`, `ASK_APPROVED_UNTIL` as UTC
-YYYY-MM-DDTHH:mm:ssZ within 31 days, `ASK_OPENAI_MODEL=gpt-6-luna`,
-`ASK_GROQ_MODEL=openai/gpt-oss-20b`. Only `NEXT_PUBLIC_ASK_LIVE=1` enables
+YYYY-MM-DDTHH:mm:ssZ within 31 days, `ASK_INCEPTION_MODEL=mercury-3`. Only `NEXT_PUBLIC_ASK_LIVE=1` enables
 frontend discovery in a paired build. It carries no credential. Readiness
 requires valid configuration, a decryptable scoped vault and remaining quota.
-The visitor still has to opt in. Queries go to OpenAI and, if needed, Groq.
-Providers may retain these requests. The model selects at most two source IDs;
+The visitor still has to opt in. Queries go only to Inception.
+The provider may retain these requests. The model selects at most two source IDs;
 the UI renders reviewed text and citations only. No tools, arbitrary URLs,
 model-generated prose, raw errors or reasoning are shown. No app prompt logs.
 
-Limits: 220 characters, 1,024 body bytes, two non-streaming SDK attempts,
-384 completion tokens per attempt including reasoning, 4 seconds per attempt,
+Limits: 220 characters, 1,024 body bytes, one non-streaming SDK attempt,
+96 output tokens, instant reasoning mode, 4 seconds per attempt,
 8.5 seconds overall SDK timeout, 9-second abort and 11.5-second client timeout.
 The edge gates are approximate (3 per IP and 15 per location per minute per
 request category); the shared object atomically reserves at most 25 questions

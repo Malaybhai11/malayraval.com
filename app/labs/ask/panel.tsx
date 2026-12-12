@@ -103,13 +103,13 @@ export function AskMalay() {
         </Link>
       </div>
       <p id="ask-mode" key={live ? "live" : "local"} className={styles.mode}>{live
-        ? "Live AI · OpenAI and, if needed, Groq select sources. Answers quote reviewed public facts. Don’t include private information."
+        ? "Live AI · Inception Mercury 3 selects sources. Answers quote reviewed public facts. Don’t include private information."
         : "SDK runs locally · Simulated providers. Your question stays in this browser. Answers use keyword matches from Malay’s public pages, not live AI."}</p>
       {available && (
         <label className={styles.optIn}>
           <input type="checkbox" checked={live} disabled={running}
             onChange={event => { setLive(event.target.checked); setAnswer(null); setError(""); }} />
-          <span>Use live AI. Send my question to OpenAI and, if needed, Groq. Providers may retain it.</span>
+          <span>Use live AI. Send my question to Inception. The provider may retain it.</span>
         </label>
       )}
       <form onSubmit={submit} className={styles.form} aria-busy={running}>

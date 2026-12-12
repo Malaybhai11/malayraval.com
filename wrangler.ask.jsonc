@@ -24,8 +24,7 @@
   "migrations": [{"tag":"ask-budget-v1","new_sqlite_classes":["AskBudget"]}],
   "observability": {"enabled": false},
   "vars": {
-    "ASK_OPENAI_MODEL": "gpt-6-luna",
-    "ASK_GROQ_MODEL": "openai/gpt-oss-20b",
+    "ASK_INCEPTION_MODEL": "mercury-3",
     "ASK_ENABLED": "no",
     "ASK_PROVIDER_SPEND_CAP_CONFIRMED": "no",
     "ASK_APPROVED_UNTIL": "",

@@ -10,31 +10,32 @@ test("the live SDK routes only to the allowed models, sanitizes failures, and re
     const primary=await (await request("Who is Malay?")).json();
     assert.deepEqual(primary.ids,["bio"]);
     assert.equal(primary.attempts.length,1);
-    const fallback=await (await request("How does KeyKing handle a rate limit?")).json();
-    assert.deepEqual(fallback.ids,["failover"]);
-    assert.deepEqual(fallback.attempts.map(a=>[a.provider,a.ok,a.status]),[["OpenAI",false,429],["Groq",true,undefined]]);
-    assert.equal(fallback.fallback,true);
+    assert.deepEqual(primary.attempts.map(a=>[a.provider,a.model,a.ok]),[["Inception","mercury-3",true]]);
+    const denied=await (await request("What happens on a rate limit?")).json();
+    assert.deepEqual(denied.ids,[]);
+    assert.deepEqual(denied.attempts.map(a=>[a.provider,a.ok,a.status]),[["Inception",false,429]]);
+    assert.ok(!denied.fallback);
     const invalid=await (await request("Invalid selection")).json();
-    const failure=await (await request("Fail both")).json();
+    const failure=await (await request("Failure")).json();
     assert.equal(invalid.outcome,"failed");
     assert.equal(failure.outcome,"failed");
-    assert.equal(failure.attempts.length,2);
-    assert.doesNotMatch(JSON.stringify([primary,fallback,invalid,failure]),/mock-only|<script>|KK_VAULT_|private upstream|unpublished reasoning|192\.0\.2|Who is Malay/);
-    assert.equal(calls.length,6);
+    assert.equal(failure.attempts.length,1);
+    assert.doesNotMatch(JSON.stringify([primary,denied,invalid,failure]),/mock-only|<script>|KK_VAULT_|private upstream|unpublished reasoning|192\.0\.2|Who is Malay/);
+    assert.equal(calls.length,4);
     // Four slots spent already, including both failures. Concurrent attempts cannot
     // pass the global day cap even with the local edge limits deliberately raised.
     const batch=await Promise.all(Array.from({length:27},async()=>{const r=await request("Who is Malay?");await r.text();return r.status;}));
     assert.equal(batch.filter(s=>s===200).length,21);
     assert.equal(batch.filter(s=>s===429).length,6);
-    assert.equal(calls.length,27);
+    assert.equal(calls.length,25);
     assert.ok(calls.every(c=>c.validAuth && c.validBody));
     assert.equal((await request()).status,429);
   } finally { await dispose(); }
 });
 
 test("live readiness declines unapproved configurations without provider traffic",async()=>{
-  for (const options of [{extra:true},{overrides:{ASK_PASSWORD:"invalid-long-password-should-not-unlock"}},{overrides:{ASK_ENABLED:"no"}},
-    {overrides:{ASK_APPROVED_UNTIL:"2000-01-01T00:00:00Z"}},{overrides:{ASK_OPENAI_MODEL:"unapproved"}},
+  for (const options of [{shape:"missing"},{shape:"duplicate"},{shape:"invalid"},{overrides:{ASK_PASSWORD:"invalid-long-password-should-not-unlock"}},{overrides:{ASK_ENABLED:"no"}},
+    {overrides:{ASK_APPROVED_UNTIL:"2000-01-01T00:00:00Z"}},{overrides:{ASK_INCEPTION_MODEL:"unapproved"}},
     {overrides:{ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no"}}]) {
     const {request,calls,dispose}=await fixture(options);
     try {
@@ -56,7 +57,7 @@ test("the production stage rejects every API request even with variables set",as
   assert.deepEqual(config.migrations,[{tag:"ask-budget-v1",new_sqlite_classes:["AskBudget"]}]);
   const bundle=await build({entryPoints:["worker/stage.ts"],bundle:true,platform:"browser",format:"esm",write:false});
   const code=bundle.outputFiles[0].text;
-  assert.doesNotMatch(code,/ASK_VAULT|ASK_PASSWORD|openai\.com|groq\.com|keyking-sdk|console\./i);
+  assert.doesNotMatch(code,/ASK_VAULT|ASK_PASSWORD|openai\.com|groq\.com|inceptionlabs\.ai|keyking-sdk|console\./i);
   const {default:handler}=await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"));
   const env=new Proxy({ASSETS:{fetch:()=>new Response("unchanged static page")}},{
     get(target,key){assert.equal(key,"ASSETS","stage must not access any secret");return target[key];},
@@ -123,6 +124,7 @@ test("owner probe is time-boxed, fixed input and atomically one-shot even under 
     assert.equal(batch.filter(s=>s===200).length,1,JSON.stringify(batch));
     assert.equal(batch.filter(s=>s===429).length,5);
     assert.equal(calls.length,1);
+    assert.deepEqual(calls,[{model:"mercury-3",validAuth:true,validBody:true}]);
   } finally {await dispose()}
   const expired=await fixture({owner:true,overrides:{ASK_OWNER_GRANT:JSON.stringify({...opts,until:new Date(Date.now()-1000).toISOString()})}});
   try {
@@ -143,7 +145,8 @@ test("SDK accepts short nonempty passphrases; empty, oversized or invalid creden
   const grant=JSON.stringify({authorization:"fixed-once",digest:createHash("sha256").update(token).digest("hex"),
     from:new Date(Date.now()-5000).toISOString(),until:new Date(Date.now()+295000).toISOString()});
   for(const [opts,issue] of [[{password:""},"configuration"],[{password:"a".repeat(1025)},"configuration"],
-    [{extra:true},"provider_scope"],[{overrides:{ASK_PASSWORD:"incorrect"}},"vault_unlock"]]){
+    [{shape:"missing"},"missing_inception"],[{shape:"duplicate"},"duplicate_inception"],
+    [{shape:"invalid"},"format_inception"],[{overrides:{ASK_PASSWORD:"incorrect"}},"vault_unlock"]]){
     const harness=await fixture({owner:true,...opts,overrides:{...opts.overrides,ASK_OWNER_GRANT:grant}});
     try {
       const result=await harness.probe(token);

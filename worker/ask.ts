@@ -14,8 +14,7 @@ export interface Env {
   ASK_PROBE_SHA256?: string;
   ASK_PROBE_FROM?: string;
   ASK_PROBE_UNTIL?: string;
-  ASK_OPENAI_MODEL?: string;
-  ASK_GROQ_MODEL?: string;
+  ASK_INCEPTION_MODEL?: string;
   ASK_VAULT?: string;
   ASK_PASSWORD?: string;
   ASK_PER_VISITOR?: RateGate;
@@ -26,21 +25,22 @@ export interface Env {
 }
 
 const origin = "https://malayraval.com";
-const ladder: Ladder = [
-  {provider: "OpenAI", model: "gpt-6-luna"},
-  {provider: "Groq", model: "openai/gpt-oss-20b"},
-];
+const ladder: Ladder = [{provider: "Inception", model: "mercury-3"}];
 
 // Remember only successful structural validation. Never retain decrypted entries,
 // share an in-flight request across events, or log errors from the SDK.
 const validated = new WeakSet<Env>();
-async function isScoped(env: Env, vault: string, password: string) {
-  if (validated.has(env)) return true;
-  const entries = await decryptVault(vault, password);
-  if (entries.length !== 2 || !entries.some(e => e.provider === "OpenAI" && /^sk-[A-Za-z0-9_-]{20,300}$/.test(e.key))
-      || !entries.some(e => e.provider === "Groq" && /^gsk_[A-Za-z0-9_-]{20,300}$/.test(e.key))) return false;
+async function scopeError(env: Env, vault: string, password: string) {
+  if (validated.has(env)) return null;
+  // SDK 3.1.1 compares explicit tier providers case-insensitively. Only this
+  // exact tier is configured, never automatic routing or a fallback provider.
+  const entries = (await decryptVault(vault, password))
+    .filter(e => e.provider.toLowerCase() === "inception");
+  if (!entries.length) return "missing_inception";
+  if (entries.length !== 1) return "duplicate_inception";
+  if (typeof entries[0].key !== "string" || !/^[A-Za-z0-9._~+/-]{1,512}={0,2}$/.test(entries[0].key)) return "format_inception";
   validated.add(env);
-  return true;
+  return null;
 }
 
 // Owner-only, single-use QA. No user data or reusable credentials.
@@ -104,7 +104,7 @@ export default {
       !(until > now && until - now <= 31 * 86400000))) return unavailable();
     if (!ip || (probe ? env.ASK_PROBE_APPROVED !== "fixed-once" : env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes") ||
       !env.ASK_VAULT || env.ASK_VAULT.length > 4096 || !env.ASK_PASSWORD || env.ASK_PASSWORD.length > 1024 ||
-      env.ASK_OPENAI_MODEL !== ladder[0].model || env.ASK_GROQ_MODEL !== ladder[1].model ||
+      env.ASK_INCEPTION_MODEL !== ladder[0].model ||
       !env.ASK_GLOBAL_BUDGET) return unavailable();
     const limit = () => json({error:"rate_limited"},429);
     try {
@@ -115,8 +115,9 @@ export default {
       if (!check && !question) return json({error:"invalid_question"},400);
       if (!probe && !(await env.ASK_PER_LOCATION!.limit({key:group})).success) return limit();
       if (probe) diagnostic = "vault_unlock";
-      if (!await isScoped(env, env.ASK_VAULT, env.ASK_PASSWORD)) {
-        if (probe) diagnostic = "provider_scope";
+      const issue = await scopeError(env, env.ASK_VAULT, env.ASK_PASSWORD);
+      if (issue) {
+        if (probe) diagnostic = issue;
         return unavailable();
       }
       if (probe) diagnostic = "reservation";
