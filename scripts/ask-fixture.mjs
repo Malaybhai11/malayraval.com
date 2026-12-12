@@ -8,13 +8,13 @@ export const origin = "https://malayraval.com";
 const endpoint = "https://api.inceptionlabs.ai/v1/chat/completions";
 const model = "mercury-3";
 
-export async function fixture({overrides={}, shape="mixed", edgeLimit=100, owner=false, password=randomBytes(24).toString("hex")}={}) {
+export async function fixture({overrides={}, shape="duplicate", edgeLimit=100, owner=false, password=randomBytes(24).toString("hex")}={}) {
   const salt = randomBytes(32), iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm",pbkdf2Sync(password,salt,100000,32,"sha256"),iv);
   const token = "mock-only.token-without-provider-prefix";
   const entries = [{provider:"OpenAI", key:"unused-mock-only"}];
   if (shape!=="missing") entries.push({provider:"Inception",key:shape==="invalid" ? "space in bearer" : token});
-  if (shape==="duplicate") entries.push({provider:"INCEPTION",key:"unused-mock-only"});
+  if (shape==="duplicate") entries.push({provider:"INCEPTION",key:"aaa-lexically-first-but-unused"});
   entries.push({provider:"Groq",key:"unused-mock-only"});
   const vault = "KK_VAULT_" + Buffer.concat([salt,iv,cipher.update(JSON.stringify(entries)),cipher.final(),cipher.getAuthTag()]).toString("base64");
   const bundle = await build({entryPoints:[owner ? "worker/owner.ts" : "worker/ask.ts"],bundle:true,platform:"browser",format:"esm",target:"es2022",write:false});

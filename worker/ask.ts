@@ -27,20 +27,30 @@ export interface Env {
 const origin = "https://malayraval.com";
 const ladder: Ladder = [{provider: "Inception", model: "mercury-3"}];
 
-// Remember only successful structural validation. Never retain decrypted entries,
-// share an in-flight request across events, or log errors from the SDK.
-const validated = new WeakSet<Env>();
-async function scopeError(env: Env, vault: string, password: string) {
-  if (validated.has(env)) return null;
-  // SDK 3.1.1 compares explicit tier providers case-insensitively. Only this
-  // exact tier is configured, never automatic routing or a fallback provider.
+// The SDK orders tied same-provider keys lexically. Project the first eligible
+// Inception key in vault order into a fresh request-local encrypted SDK vault.
+// No input vault, projected vault or credential is logged, persisted or returned.
+async function scope(vault: string, password: string) {
   const entries = (await decryptVault(vault, password))
     .filter(e => e.provider.toLowerCase() === "inception");
   if (!entries.length) return "missing_inception";
-  if (entries.length !== 1) return "duplicate_inception";
-  if (typeof entries[0].key !== "string" || !/^[A-Za-z0-9._~+/-]{1,512}={0,2}$/.test(entries[0].key)) return "format_inception";
-  validated.add(env);
-  return null;
+  const selected = entries.find(e => /^[A-Za-z0-9._~+/-]{1,512}={0,2}$/.test(e.key));
+  if (!selected) return "format_inception";
+  const encode = new TextEncoder();
+  const base64 = (data: Uint8Array) => btoa(String.fromCharCode(...data));
+  const secret = base64(crypto.getRandomValues(new Uint8Array(32)));
+  const salt = crypto.getRandomValues(new Uint8Array(32));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const raw = await crypto.subtle.importKey("raw", encode.encode(secret), "PBKDF2", false, ["deriveKey"]);
+  const wrapping = await crypto.subtle.deriveKey(
+    {name:"PBKDF2",hash:"SHA-256",iterations:100000,salt}, raw,
+    {name:"AES-GCM",length:256},false,["encrypt"],
+  );
+  const bytes = encode.encode(JSON.stringify([{provider:"Inception",key:selected.key}]));
+  try {
+    const payload = await crypto.subtle.encrypt({name:"AES-GCM",iv}, wrapping, bytes);
+    return {vault:"KK_VAULT_" + base64(new Uint8Array([...salt,...iv,...new Uint8Array(payload)])), password:secret};
+  } finally { bytes.fill(0); }
 }
 
 // Owner-only, single-use QA. No user data or reusable credentials.
@@ -115,9 +125,9 @@ export default {
       if (!check && !question) return json({error:"invalid_question"},400);
       if (!probe && !(await env.ASK_PER_LOCATION!.limit({key:group})).success) return limit();
       if (probe) diagnostic = "vault_unlock";
-      const issue = await scopeError(env, env.ASK_VAULT, env.ASK_PASSWORD);
-      if (issue) {
-        if (probe) diagnostic = issue;
+      const isolated = await scope(env.ASK_VAULT, env.ASK_PASSWORD);
+      if (typeof isolated === "string") {
+        if (probe) diagnostic = isolated;
         return unavailable();
       }
       if (probe) diagnostic = "reservation";
@@ -131,7 +141,7 @@ export default {
       if (probe) diagnostic = "execution";
       const signal = AbortSignal.any([req.signal, AbortSignal.timeout(9000)]);
       return json(await lookup(question, {
-        vault:env.ASK_VAULT, password:env.ASK_PASSWORD, ladder, signal, live:true,
+        ...isolated, ladder, signal, live:true,
       }));
     } catch { return unavailable(); }
   },

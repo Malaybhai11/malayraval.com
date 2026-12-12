@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./ask-fixture.mjs";
 
-test("the live SDK routes only to the allowed models, sanitizes failures, and reserves global slots atomically", async () => {
+test("the live SDK uses only the first eligible Inception key in vault order, sanitizes failures, and reserves global slots atomically", async () => {
   const {request,calls,dispose}=await fixture();
   try {
     assert.deepEqual(await (await request()).json(),{ready:true});
@@ -34,7 +34,7 @@ test("the live SDK routes only to the allowed models, sanitizes failures, and re
 });
 
 test("live readiness declines unapproved configurations without provider traffic",async()=>{
-  for (const options of [{shape:"missing"},{shape:"duplicate"},{shape:"invalid"},{overrides:{ASK_PASSWORD:"invalid-long-password-should-not-unlock"}},{overrides:{ASK_ENABLED:"no"}},
+  for (const options of [{shape:"missing"},{shape:"invalid"},{overrides:{ASK_PASSWORD:"invalid-long-password-should-not-unlock"}},{overrides:{ASK_ENABLED:"no"}},
     {overrides:{ASK_APPROVED_UNTIL:"2000-01-01T00:00:00Z"}},{overrides:{ASK_INCEPTION_MODEL:"unapproved"}},
     {overrides:{ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no"}}]) {
     const {request,calls,dispose}=await fixture(options);
@@ -145,7 +145,7 @@ test("SDK accepts short nonempty passphrases; empty, oversized or invalid creden
   const grant=JSON.stringify({authorization:"fixed-once",digest:createHash("sha256").update(token).digest("hex"),
     from:new Date(Date.now()-5000).toISOString(),until:new Date(Date.now()+295000).toISOString()});
   for(const [opts,issue] of [[{password:""},"configuration"],[{password:"a".repeat(1025)},"configuration"],
-    [{shape:"missing"},"missing_inception"],[{shape:"duplicate"},"duplicate_inception"],
+    [{shape:"missing"},"missing_inception"],
     [{shape:"invalid"},"format_inception"],[{overrides:{ASK_PASSWORD:"incorrect"}},"vault_unlock"]]){
     const harness=await fixture({owner:true,...opts,overrides:{...opts.overrides,ASK_OWNER_GRANT:grant}});
     try {

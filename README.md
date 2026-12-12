@@ -68,9 +68,10 @@ Keep it that way unless separately approved. Do not run an ad-hoc deploy.
    limits, leave live operation off. Check provider data retention and your
    Cloudflare plan, CPU limits and spending controls. A vault format check
    cannot verify financial limits or whether provider credentials work.
-2. In KeyKing export a vault with exactly one **Inception** key. Prefer a
-   dedicated vault. Unrelated providers are not routed to: one explicit SDK
-   tier, one matching key, one attempt. Duplicate matches fail closed.
+2. In KeyKing export a vault with an **Inception** key. Prefer a dedicated
+   vault. Only the first eligible Inception key in vault order is used, wrapped
+   in a fresh request-local encrypted SDK vault. One tier, one key, one
+   attempt; no automatic rotation or fallback to a second credential.
    Use a unique random
    password and store it in a password manager. Use the exact nonempty vault
    passphrase (up to 1,024 characters). No trimming, padding or minimum length
