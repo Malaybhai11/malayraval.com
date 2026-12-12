@@ -1,0 +1,125 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { facts, maxQuestion, validQuestion } from "./facts";
+import type { Answer } from "./route";
+import styles from "./panel.module.css";
+
+const prompts = ["How does KeyKing handle a rate limit?", "Who is Malay?", "Why build Ledgion?", "What is Marshell?"];
+const live = process.env.NEXT_PUBLIC_ASK_LIVE === "1";
+
+function preview(question: string, signal: AbortSignal): Promise<Answer> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker("/ask-malay-demo.js");
+    function cleanup() {
+      signal.removeEventListener("abort", cancel);
+      worker.terminate();
+    }
+    function cancel() { cleanup(); reject(new Error("Preview stopped")); }
+    signal.addEventListener("abort", cancel, { once: true });
+    worker.onerror = cancel;
+    worker.onmessageerror = cancel;
+    worker.onmessage = event => { cleanup(); resolve(event.data); };
+    worker.postMessage(question);
+  });
+}
+
+async function askLive(question: string, signal: AbortSignal): Promise<Answer> {
+  const response = await fetch("/api/ask-malay", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }), redirect: "error", credentials: "omit", signal,
+  });
+  if (!response.ok) throw new Error(response.status === 429 ? "limit" : "unavailable");
+  return response.json();
+}
+
+export function AskMalay() {
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [error, setError] = useState("");
+  const [running, setRunning] = useState(false);
+  const task = useRef<AbortController | null>(null);
+  useEffect(() => () => { const active = task.current; task.current = null; active?.abort(); }, []);
+
+  async function run(raw: string) {
+    if (task.current) return;
+    const q = raw.trim();
+    setAnswer(null); setError("");
+    if (!validQuestion(q)) {
+      setError("Use 3–220 characters. Leave out private details, links and credentials.");
+      return;
+    }
+    setQuestion(q);
+    const control = new AbortController();
+    task.current = control;
+    setRunning(true);
+    const timer = setTimeout(() => control.abort(), 11500);
+    try {
+      const result = await (live ? askLive : preview)(q, control.signal);
+      if (task.current === control) setAnswer(result);
+    } catch (e) {
+      if (task.current === control) setError(e instanceof Error && e.message === "limit"
+        ? "Too many requests. Wait a minute and try again."
+        : "The request couldn’t finish. Try again or open the About page.");
+    } finally {
+      clearTimeout(timer);
+      if (task.current === control) { task.current = null; setRunning(false); }
+    }
+  }
+
+  function submit(event: FormEvent) { event.preventDefault(); void run(question); }
+
+  return (
+    <section id="ask-malay" className={"lab-section " + styles.panel} aria-labelledby="ask-heading">
+      <div className={styles.title}>
+        <h2 id="ask-heading">Ask Malay</h2>
+        <Link href="/projects/keyking/">Powered by KeyKing SDK ↗</Link>
+      </div>
+      <p id="ask-mode" className={styles.mode}>{live
+        ? "Live routing · Your question goes to OpenAI and possibly Groq. Don’t include personal or confidential information."
+        : "SDK runs locally · Simulated providers. Your question stays in this browser. Answers use keyword matches from Malay’s public pages, not live AI."}</p>
+      <form onSubmit={submit} className={styles.form} aria-busy={running}>
+        <label htmlFor="malay-question" className="sr-only">Ask about Malay or his projects</label>
+        <input id="malay-question" type="text" value={question} maxLength={maxQuestion} disabled={running}
+          aria-describedby="ask-mode" placeholder="Ask about Malay or a project…" autoComplete="off" spellCheck={false}
+          onChange={event => { setQuestion(event.target.value); setAnswer(null); setError(""); }} />
+        <button type="submit" disabled={running}>{running ? "Routing…" : "Ask →"}</button>
+      </form>
+      <div className={styles.samples} aria-label="Example questions">
+        {prompts.map(prompt => <button type="button" key={prompt} disabled={running} onClick={() => void run(prompt)}>{prompt}</button>)}
+      </div>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {running && <span className="sr-only">Routing request through KeyKing.</span>}
+        {error && <p className={styles.message}>{error} <Link href="/about/">About Malay →</Link></p>}
+        {answer && (
+          <div className={styles.result}>
+            {answer.ids.map(id => {
+              const fact = facts.find(item => item.id === id);
+              return fact && <div key={id} className={styles.fact}>
+                <p>{fact.text}</p><Link href={fact.href}>Source: {fact.label} →</Link>
+              </div>;
+            })}
+            {!answer.ids.length && <p className={styles.message}>{answer.outcome === "unknown"
+              ? "I couldn’t match that to Malay’s published work. Try a project name or ask where he’s based."
+              : "No verified answer was available. Try again or check the source directly."} <Link href="/about/">About Malay →</Link></p>}
+            {answer.attempts.length > 0 && (
+              <div className={styles.receipt}>
+                <div className={styles.traceTitle}><strong>KeyKing SDK · {live ? "Live" : "Simulated providers"}</strong>
+                  {answer.ms !== undefined && <span>{answer.ms} ms{!live && " local"}</span>}
+                </div>
+                <ol aria-label="SDK routing attempts">
+                  {answer.attempts.map((a,index) => <li key={index}>
+                    <span className={styles.number}>0{index + 1}</span>
+                    <span><strong>{a.provider}</strong> <span className={styles.model}>{a.model}</span></span>
+                    <span className={a.ok ? styles.served : styles.failed}>{a.ok ? (answer.fallback ? "Fallback served" : "Served") : [a.status, a.reason === "ratelimit" ? "Rate limit" : a.reason || "Failed"].filter(Boolean).join(" · ")}</span>
+                  </li>)}
+                </ol>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

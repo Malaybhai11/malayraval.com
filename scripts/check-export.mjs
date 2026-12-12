@@ -84,3 +84,9 @@ assert.match(content("robots.txt"), /https:\/\/malayraval\.com\/sitemap\.xml/);
 assert.match(content("_headers"), /X-Content-Type-Options: nosniff/);
 assert.equal(readFileSync("out/social.png").subarray(1,4).toString(),"PNG");
 console.log("Static export OK: home, projects, notes, labs, now, 404, SEO, and headers.");
+
+for (const entry of [home, content("about/index.html")]) assert.ok(entry.includes('href="/labs/#ask-malay"'));
+assert.match(content("labs/index.html"), /id="ask-malay"/);
+assert.match(content("labs/index.html"), /Powered by KeyKing SDK/);
+assert.ok(readFileSync("out/ask-malay-demo.js").length < 950_000);
+assert.ok(content("_headers").includes("connect-src 'none'"));

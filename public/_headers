@@ -9,3 +9,7 @@
 
 /release.txt
   Cache-Control: no-store
+
+/ask-malay-demo.js
+  Content-Security-Policy: default-src 'none'; connect-src 'none'
+  Cache-Control: no-cache

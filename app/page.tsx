@@ -25,6 +25,7 @@ export default function Home() {
           <LinkPreview href="/projects/marshell/" slug="marshell">Marshell</LinkPreview> lets me watch my coding agents work side by side.
         </p>
         <div className="social-links">
+          <Link href="/labs/#ask-malay">Ask Malay <span aria-hidden="true">→</span></Link>
           <Link href="/about/">About me <span aria-hidden="true">→</span></Link>
           <Link href="/now/"><span className="now-long">What I’m working on</span><span className="now-short">Now</span> <span aria-hidden="true">→</span></Link>
           <a href={github}>GitHub <span aria-hidden="true">↗</span></a>

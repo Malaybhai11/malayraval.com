@@ -1,0 +1,22 @@
+{
+  // Optional config for separate QA. Default production continues using wrangler.jsonc.
+  // Verify unique rate-limit namespaces on the intended account before any activation.
+  "name": "malayraval-portfolio",
+  "compatibility_date": "2026-12-11",
+  "main": "worker/ask.ts",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "malayraval.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/ask-malay"],
+    "html_handling": "force-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "ratelimits": [
+    {"name":"ASK_PER_VISITOR","namespace_id":"842301","simple":{"limit":3,"period":60}},
+    {"name":"ASK_PER_LOCATION","namespace_id":"842302","simple":{"limit":15,"period":60}}
+  ],
+  "vars": {"ASK_ENABLED":"no","ASK_PROVIDER_SPEND_CAP_CONFIRMED":"no"}
+}

@@ -5,3 +5,5 @@
 *.tsbuildinfo
 .env*
 .dev.vars*
+
+/public/ask-malay-demo.js

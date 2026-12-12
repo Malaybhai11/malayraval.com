@@ -1,0 +1,37 @@
+.panel { scroll-margin-top: 1.2rem; }
+.title, .traceTitle { display: flex; gap: .4rem 1rem; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
+.title h2 { font: 860 clamp(1.75rem, 5vw, 2.3rem)/1.1 var(--display); letter-spacing: -.05em; }
+.panel a { color: var(--accent); font-weight: 730; font-size: .86rem; }
+.panel a:hover { text-decoration: underline; text-underline-offset: .18em; }
+.panel .mode { color: var(--muted); font-size: .88rem; max-width: 70ch; }
+.form { display: flex; gap: .25rem; padding: .33rem; border-radius: 11px; background: white; border: 1px solid #a6b0b9; box-shadow: 0 4px 10px -8px #283a5270; }
+.form:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.form input { font: 600 1rem/1.4 var(--display); color: var(--ink); min-width: 0; flex: 1; border: 0; background: none; padding: .52rem; outline: none; }
+.form input::placeholder { color: #606b73; }
+.panel button { min-height: 44px; cursor: pointer; border: 0; background: none; font-size: .9rem; font-weight: 750; }
+.panel button:disabled { opacity: .68; cursor: wait; }
+.form button { border-radius: 7px; padding: .5rem 1.15rem; color: white; background: var(--ink); }
+.form button:hover:not(:disabled) { background: var(--accent); }
+.samples { display: flex; flex-wrap: wrap; gap: 0 1.05rem; margin-top: .22rem; }
+.samples button { color: var(--accent); padding: .27rem 0; font-size: .8rem; text-align: left; }
+.samples button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: .25em; }
+.result { border-top: 1px solid var(--line); margin-top: .5rem; padding-top: 1.15rem; }
+.message { font-size: .94rem; }
+.fact p { font-size: 1.06rem; margin-bottom: .25rem; line-height: 1.5; }
+.fact + .fact { margin-top: .9rem; }
+.receipt { margin-top: 1rem; background: #162437; color: #edf4fc; padding: .95rem 1.15rem; border-radius: 10px; }
+.traceTitle { color: #c4d4e6; font-size: .78rem; padding-bottom: .65rem; }
+.receipt ol { padding: 0; margin: 0; list-style: none; }
+.receipt li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; align-items: center; border-top: 1px solid #354459; padding-top: .62rem; font-size: .89rem; }
+.receipt li + li { margin-top: .6rem; }
+.number, .model { color: #aebfd6; font: .75rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.served, .failed { font-weight: 750; font-size: .8rem; }
+.served { color: #adedd0; }
+.failed { color: #ffd295; }
+@media(max-width: 540px) {
+  .form button { padding-inline: .8rem; }
+  .model { display: block; font-size: .68rem; }
+  .receipt { padding: .75rem; }
+  .receipt li { gap: .44rem; }
+  .served, .failed { font-size: .74rem; }
+}

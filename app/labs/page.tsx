@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AskMalay } from "./ask/panel";
 import { AttendanceDemo, FailoverDemo } from "./demos";
 
-const description = "Try a KeyKing provider failover and a Ledgion attendance review, using sample data in your browser.";
+const description = "Ask about Malay Raval’s projects with the KeyKing SDK, trace a provider failover or review sample Ledgion attendance.";
 export const metadata: Metadata = {
   title: "Labs",
   description,
@@ -17,8 +18,9 @@ export default function LabsPage() {
       <header className="detail-header">
         <p className="eyebrow">Interactive experiments</p>
         <h1>Labs</h1>
-        <p className="intro">Try a small piece of the work. Both demos run in your browser, with no sign-in, API key, or live employee data.</p>
+        <p className="intro">Ask a question about my work, follow an SDK request, or see how a pair of punches becomes an attendance record.</p>
       </header>
+      <AskMalay />
       <section id="keyking" className="lab-section" aria-labelledby="keyking-lab-heading">
         <div className="lab-heading"><p className="eyebrow">01 / Developer tools</p><h2 id="keyking-lab-heading">What happens after a 429?</h2></div>
         <p>Pick a provider scenario and follow the request. Try the healthy path, then see what changes when the primary fails or both providers are unavailable.</p>
