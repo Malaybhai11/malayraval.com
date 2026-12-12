@@ -197,7 +197,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .project-list li { animation: project-in .3s cubic-bezier(.2, .75, .25, 1) both; }
+  .project-list > li { animation: project-in .3s cubic-bezier(.2, .75, .25, 1) both; }
   .filters button:active { transform: translateY(1px); }
   @keyframes project-in {
     from { opacity: 0; transform: translateY(6px); }
@@ -514,3 +514,12 @@ ul { list-style: none; margin: 0; padding: 0; }
   .home .demo-controls { grid-template-columns: minmax(0, 1fr) auto; }
   .home .demo-controls label { grid-column: 1 / -1; }
 }
+
+/* Static sample from the interactive Labs trace, independent of any live model. */
+.project-thumb-keyking .project-screen-frame { container-type: inline-size; }
+.mini-trace { background: #122033; color: #eef4fe; padding: 3.5cqw 5cqw; font: 500 clamp(10px, 3.45cqw, 17px)/1.2 var(--mono); }
+.mini-trace > div { display: flex; justify-content: space-between; align-items: center; padding-bottom: 2.3cqw; border-bottom: 1px solid #384761; }
+.mini-trace > div span { color: #bfd1eb; font-size: .9em; }
+.mini-trace ol { list-style: none; display: grid; gap: 1.25cqw; padding: 0; margin: 2.4cqw 0 0; }
+.mini-trace li { display: flex; align-items: center; gap: 3cqw; }
+.mini-trace li span { min-width: 12cqw; padding: .8cqw; text-align: center; border-radius: 4px; }

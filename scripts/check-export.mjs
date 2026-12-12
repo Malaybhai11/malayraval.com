@@ -12,7 +12,15 @@ assert.equal(profile.mainEntity.url, "https://malayraval.com/");
 assert.equal(profile.mainEntity.sameAs.length, 2);
 assert.match(home, /href="#featured-lab"/);
 assert.match(home, /id="featured-lab"/);
-for (const [slug, id] of [["keyking", "keyking"], ["ledgion-hrms", "attendance"]]) {
+assert.match(home, /class="mini-trace"/);
+assert.match(home, /Mock providers/);
+assert.match(home, /Fallback responds/);
+for (const [slug, id, note] of [
+  ["keyking", "keyking", "keyking-provider-failover"],
+  ["ledgion-hrms", "attendance", "from-attendance-to-payroll"],
+]) {
+  assert.ok(content("projects/" + slug + "/index.html").includes('href="/notes/' + note + '/"'));
+  assert.ok(content("notes/" + note + "/index.html").includes("<h1"));
   assert.ok(content("projects/" + slug + "/index.html").includes('href="/labs/#' + id + '"'));
   assert.ok(content("labs/index.html").includes('id="' + id + '"'));
 }

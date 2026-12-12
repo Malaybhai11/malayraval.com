@@ -31,7 +31,7 @@ export function FailoverDemo() {
 
   return (
     <div className="demo-console">
-      <div className="demo-toolbar"><span>KeyKing · Request trace</span><span className="demo-tag">Simulation</span></div>
+      <div className="demo-toolbar"><span>KeyKing SDK</span><span className="demo-tag">Mock providers</span></div>
       <div className="demo-controls">
         <label htmlFor={id}>Provider scenario</label>
         <select id={id} value={route} onChange={(event) => { setRunning(false); setCount(0); setRoute(event.target.value as Route); }}>

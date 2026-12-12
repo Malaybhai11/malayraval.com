@@ -8,17 +8,17 @@ export type Route = typeof routes[number]["key"];
 type Step = { title: string; detail: string; state: "route" | "ok" | "warn" | "stop"; code: string };
 
 export function routingTrace(route: Route): Step[] {
-  const start: Step = { title: "Choose primary", detail: "OpenAI is first in this example policy.", state: "route", code: "01" };
+  const start: Step = { title: "Choose primary", detail: "Start with the first provider in the policy.", state: "route", code: "01" };
   if (route === "healthy") {
-    return [start, { title: "OpenAI responds", detail: "Return the response. Groq was not called.", state: "ok", code: "200" }];
+    return [start, { title: "Primary responds", detail: "Return the response. No fallback was needed.", state: "ok", code: "200" }];
   }
   return [
     start,
-    { title: "OpenAI rate-limits the request", detail: "This simulated 429 is eligible for fallback.", state: "warn", code: "429" },
-    { title: "Route to Groq", detail: "The policy allows one fallback attempt.", state: "route", code: "02" },
+    { title: "Primary rate-limited", detail: "This simulated 429 is eligible for fallback.", state: "warn", code: "429" },
+    { title: "Try fallback", detail: "The policy allows one fallback attempt.", state: "route", code: "02" },
     route === "unavailable"
       ? { title: "No eligible providers left", detail: "Return an error instead of retrying forever.", state: "stop", code: "503" }
-      : { title: "Groq responds", detail: "Return the response to the original caller.", state: "ok", code: "200" },
+      : { title: "Fallback responds", detail: "Return the response to the original caller.", state: "ok", code: "200" },
   ];
 }
 

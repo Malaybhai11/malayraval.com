@@ -4,7 +4,7 @@ export const projectScreens = {
   keyking: {
     width: 940, height: 370,
     alt: "KeyKing SDK trace showing a rate-limited OpenAI request falling back to Groq and returning a response.",
-    caption: "Recorded KeyKing SDK trace using mock providers.",
+    caption: "Recorded SDK test with mock providers. The model names are historical examples, not a list of available routes.",
   },
   marshell: {
     width: 1232, height: 694,
