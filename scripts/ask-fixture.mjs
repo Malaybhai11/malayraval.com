@@ -45,22 +45,23 @@ export async function fixture({overrides={}, shape="duplicate", edgeLimit=100, o
         !data.tools && data.model===model && data.response_format?.type==="json_schema" &&
         schema?.strict===true && schema.schema.properties.ids.items.enum.includes("bio") &&
         data.messages.length===2 && data.messages[0].role==="system" && data.messages[1].role==="user" &&
-        (!owner || q==="Who is Malay?") && JSON.stringify(data).length < 4096});
+        (!owner || q==="Who is Malay?") && Buffer.byteLength(JSON.stringify(data)) <= 4096});
+      if(q==="Payment needed") return Response.json({error:{message:"private upstream failure"}},{status:402});
       if(q==="Failure" || q==="What happens on a rate limit?") {
         return Response.json({error:{message:"private upstream failure"}},{status:q==="Failure"?503:429});
       }
-      const content = JSON.stringify({ids:[q==="Invalid selection" ? "<script>" : q.includes("handle") ? "failover" : "bio"]});
+      const content = JSON.stringify({ids:[q==="What about that?" && data.messages[0].content.endsWith("Prior source IDs for follow-ups: keyking") ? "keyking" : q==="Invalid selection" ? "<script>" : q.includes("handle") ? "failover" : "bio"]});
       return Response.json({
         id:"fixture",object:"chat.completion",model:data.model,
         choices:[{index:0,message:{role:"assistant",content,reasoning:"unpublished reasoning"},finish_reason:"stop"}],
       });
     },
   }));
-  async function request(question) {
+  async function request(question,context) {
     const method=question===undefined ? "GET":"POST";
     return engine.dispatchFetch(origin+"/api/ask-malay",{
       method, headers:{origin,"CF-Connecting-IP":"192.0.2.10","X-Ask-Mode":"live-v1","Content-Type":"application/json"},
-      body:method==="POST" ? JSON.stringify({question}):undefined,
+      body:method==="POST" ? JSON.stringify({question,context}):undefined,
     });
   }
   const probe=(proof,body)=>engine.dispatchFetch(origin+"/api/ask-malay",{

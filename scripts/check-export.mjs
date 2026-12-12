@@ -90,3 +90,6 @@ assert.match(content("labs/index.html"), /id="ask-malay"/);
 assert.match(content("labs/index.html"), /Powered by KeyKing SDK/);
 assert.ok(readFileSync("out/ask-malay-demo.js").length < 950_000);
 assert.ok(content("_headers").includes("connect-src 'none'"));
+
+assert.match(content("labs/index.html"), /Checking chat availability/);
+assert.doesNotMatch(content("labs/index.html"), /SDK runs locally|Use live AI|ask-malay-demo\.js/);

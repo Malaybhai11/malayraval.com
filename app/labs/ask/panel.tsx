@@ -7,28 +7,11 @@ import type { Answer } from "./lookup";
 import styles from "./panel.module.css";
 
 const prompts = ["How does KeyKing handle a rate limit?", "Who is Malay?", "Why build Ledgion?", "What is Marshell?"];
-const discover = process.env.NEXT_PUBLIC_ASK_LIVE === "1";
-
-function preview(question: string, signal: AbortSignal): Promise<Answer> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker("/ask-malay-demo.js");
-    function cleanup() {
-      signal.removeEventListener("abort", cancel);
-      worker.terminate();
-    }
-    function cancel() { cleanup(); reject(new Error("Preview stopped")); }
-    signal.addEventListener("abort", cancel, { once: true });
-    worker.onerror = cancel;
-    worker.onmessageerror = cancel;
-    worker.onmessage = event => { cleanup(); resolve(event.data); };
-    worker.postMessage(question);
-  });
-}
-
-async function askLive(question: string, signal: AbortSignal): Promise<Answer> {
+type Turn = { question:string; answer:Answer };
+async function askLive(question: string, context: string[], signal: AbortSignal): Promise<Answer> {
   const response = await fetch("/api/ask-malay", {
     method: "POST", headers: { "Content-Type": "application/json", "X-Ask-Mode": "live-v1" },
-    body: JSON.stringify({ question }), redirect: "error", credentials: "omit", signal,
+    body: JSON.stringify({ question, context }), redirect: "error", credentials: "omit", signal,
   });
   if (!response.ok) throw new Error(response.status === 429 ? "limit" : "unavailable");
   return response.json();
@@ -42,33 +25,32 @@ function Arrow({ diagonal = false }: { diagonal?: boolean }) {
 
 export function AskMalay() {
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const field = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
-  // Detection must never change how a typed question is sent. Even if the
-  // backend is ready, the visitor explicitly chooses before any transmission.
-  const [available, setAvailable] = useState(false);
-  const [live, setLive] = useState(false);
+  const [state, setState] = useState<"checking" | "ready" | "busy" | "closed">("checking");
+  const [check, setCheck] = useState(0);
   useEffect(() => {
-    if (!discover) return;
     const control = new AbortController();
-    const timer = setTimeout(() => control.abort(), 4000);
+    const timer = setTimeout(() => { control.abort(); setState("closed"); }, 5000);
     fetch("/api/ask-malay", {
       headers: {"X-Ask-Mode": "live-v1"}, credentials: "omit", cache: "no-store",
       signal: control.signal, redirect: "error",
     }).then(async r => {
-      if (r.ok && r.headers.get("content-type")?.startsWith("application/json")
-        && (await r.json()).ready === true && !control.signal.aborted) setAvailable(true);
-    }).catch(() => {}).finally(() => clearTimeout(timer));
+      const ready = r.ok && r.headers.get("content-type")?.startsWith("application/json") &&
+        (await r.json()).ready === true;
+      if (!control.signal.aborted) setState(ready ? "ready" : r.status === 429 ? "busy" : "closed");
+    }).catch(() => { if (!control.signal.aborted) setState("closed"); }).finally(() => clearTimeout(timer));
     return () => { clearTimeout(timer); control.abort(); };
-  }, []);
+  }, [check]);
   const task = useRef<AbortController | null>(null);
   useEffect(() => () => { const active = task.current; task.current = null; active?.abort(); }, []);
 
   async function run(raw: string) {
-    if (task.current) return;
+    if (task.current || state !== "ready") return;
     const q = raw.trim();
-    setAnswer(null); setError("");
+    setError("");
     if (!validQuestion(q)) {
       setError("Use 3–220 characters. Leave out private details, links and credentials.");
       return;
@@ -79,11 +61,15 @@ export function AskMalay() {
     setRunning(true);
     const timer = setTimeout(() => control.abort(), 11500);
     try {
-      const result = await (live ? askLive : preview)(q, control.signal);
-      if (task.current === control) setAnswer(result);
+      const result = await askLive(q, turns.at(-1)?.answer.ids ?? [], control.signal);
+      if (task.current === control) {
+        setTurns(old => [...old.slice(-3),{question:q, answer:result}]);
+        setQuestion("");
+        if (result.attempts.some(a => a.status === 402 || a.status === 401 || a.status === 403)) setState("closed");
+      }
     } catch (e) {
       if (task.current === control) setError(e instanceof Error && e.message === "limit"
-        ? "The live request limit was reached. Try the local demo instead."
+        ? "The chat limit was reached. Try again later."
         : "The request couldn’t finish. Try again or open the About page.");
     } finally {
       clearTimeout(timer);
@@ -102,39 +88,44 @@ export function AskMalay() {
           Powered by KeyKing SDK <Arrow diagonal />
         </Link>
       </div>
-      <p id="ask-mode" key={live ? "live" : "local"} className={styles.mode}>{live
-        ? "Live AI · Inception Mercury 3 selects sources. Answers quote reviewed public facts. Don’t include private information."
-        : "SDK runs locally · Simulated providers. Your question stays in this browser. Answers use keyword matches from Malay’s public pages, not live AI."}</p>
-      {available && (
-        <label className={styles.optIn}>
-          <input type="checkbox" checked={live} disabled={running}
-            onChange={event => { setLive(event.target.checked); setAnswer(null); setError(""); }} />
-          <span>Use live AI. Send my question to Inception. The provider may retain it.</span>
-        </label>
-      )}
+      {state === "ready" && <p className={styles.mode}>Mercury 3 selects passages from my public work. Each answer quotes the source and links back to it.</p>}
+      {state !== "ready" && <div className={styles.message} role="status">
+        {state === "checking" ? "Checking chat availability…" : <>
+          {state === "busy" ? "Chat has reached its limit. Try later." : "Live chat unavailable."}{" "}
+          <Link href="/about/">About Malay →</Link>{" "}<Link href="/#work">View projects →</Link>{" "}
+          <button type="button" className={styles.reset} onClick={()=>{setState("checking");setCheck(n=>n+1)}}>Check again</button>
+        </>}
+      </div>}
+      {state === "ready" && <>
+      <p id="ask-mode" className={styles.privacy}>When you press Send, Inception receives your question, public facts and the previous source IDs. It may retain them. Don’t include private details.</p>
       <form onSubmit={submit} className={styles.form} aria-busy={running}>
         <label htmlFor="malay-question" className="sr-only">Ask about Malay or his projects</label>
-        <input id="malay-question" type="text" value={question} maxLength={maxQuestion} readOnly={running}
-          aria-describedby="ask-mode" placeholder="Ask about my work…" autoComplete="off" spellCheck={false}
-          onChange={event => { setQuestion(event.target.value); setAnswer(null); setError(""); }} />
-        <button type="submit" aria-disabled={running} aria-label={running ? "Routing…" : live ? "Ask AI →" : "Ask →"}>
+        <input ref={field} id="malay-question" type="text" value={question} maxLength={maxQuestion} readOnly={running}
+          aria-describedby="ask-mode" placeholder={turns.length ? "Ask a follow-up…" : "Ask about my work…"} autoComplete="off" spellCheck={false}
+          onChange={event => { setQuestion(event.target.value); setError(""); }} />
+        <button type="submit" aria-disabled={running} aria-label={running ? "Routing…" : "Send"}>
           {running
             ? <><span className={styles.spinner} aria-hidden="true" />Routing…</>
-            : <>{live ? "Ask AI" : "Ask"} <Arrow /></>}
+            : <>Send <Arrow /></>}
         </button>
       </form>
       <div className={styles.samples} aria-label="Example questions">
         {prompts.map(prompt => (
           <button type="button" key={prompt} aria-disabled={running}
-            data-active={question === prompt && (running || answer !== null) ? "" : undefined}
-            onClick={() => void run(prompt)}>{prompt}</button>
+            data-active={question === prompt ? "" : undefined}
+            onClick={() => {if (!running) {setQuestion(prompt);setError("");field.current?.focus()}}}>{prompt}</button>
         ))}
       </div>
+      </>}
+      {turns.length > 0 && <button type="button" className={styles.reset} disabled={running} onClick={() => {setTurns([]);setQuestion("");setError("");field.current?.focus()}}>Clear chat</button>}
       <div role="status" aria-live="polite" aria-atomic="true">
         {running && <span className="sr-only">Routing request through KeyKing.</span>}
         {error && <p className={styles.message}>{error} <Link href="/about/">About Malay →</Link></p>}
-        {answer && (
-          <div className={styles.result}>
+      </div>
+      <div role="log" aria-label="Recent questions, newest first" aria-live="polite">
+        {turns.slice().reverse().map(({question:asked,answer},index) => (
+          <div className={styles.result} key={turns.length-index+":"+asked}>
+            <p className={styles.question}>{asked}</p>
             {answer.ids.map(id => {
               const fact = facts.find(item => item.id === id);
               return fact && <div key={id} className={styles.fact}>
@@ -143,23 +134,23 @@ export function AskMalay() {
             })}
             {!answer.ids.length && <p className={styles.message}>{answer.outcome === "unknown"
               ? "I couldn’t match that to Malay’s published work. Try a project name or ask where he’s based."
-              : "No verified answer was available. Try again or check the source directly."} <Link href="/about/">About Malay →</Link></p>}
+              : "No verified answer was available. Check the source directly."} <Link href="/about/">About Malay →</Link></p>}
             {answer.attempts.length > 0 && (
               <div className={styles.receipt}>
-                <div className={styles.traceTitle}><strong>KeyKing SDK · {live ? "Live" : "Simulated providers"}</strong>
-                  {answer.ms !== undefined && <span>{answer.ms} ms{!live && " local"}</span>}
+                <div className={styles.traceTitle}><strong>KeyKing SDK · Live</strong>
+                  {answer.ms !== undefined && <span>{answer.ms} ms</span>}
                 </div>
                 <ol aria-label="SDK routing attempts">
                   {answer.attempts.map((a,index) => <li key={index} data-ok={a.ok}>
                     <span aria-hidden="true" className={styles.number}>0{index + 1}</span>
                     <span className={styles.provider}><strong>{a.provider}</strong> <span className={styles.model}>{a.model}</span></span>
-                    <span className={a.ok ? styles.served : styles.failed}>{a.ok ? (answer.fallback ? "Fallback served" : "Served") : [a.status, a.reason === "ratelimit" ? "Rate limit" : a.reason || "Failed"].filter(Boolean).join(" · ")}</span>
+                    <span className={a.ok ? styles.served : styles.failed}>{a.ok ? "Served" : [a.status, a.reason === "ratelimit" ? "Rate limit" : a.reason || "Failed"].filter(Boolean).join(" · ")}</span>
                   </li>)}
                 </ol>
               </div>
             )}
           </div>
-        )}
+        ))}
       </div>
     </section>
   );

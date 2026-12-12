@@ -1,7 +1,7 @@
 // Optional only: production's default wrangler.jsonc serves static files.
 import { decryptVault } from "keyking-sdk";
 import { lookup, type Ladder } from "../app/labs/ask/lookup";
-import { validQuestion } from "../app/labs/ask/facts";
+import { facts, validQuestion } from "../app/labs/ask/facts";
 export { AskBudget } from "./budget";
 
 type RateGate = { limit: (input: {key: string}) => Promise<{success: boolean}> };
@@ -9,6 +9,7 @@ export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   ASK_ENABLED?: string;
   ASK_PROVIDER_SPEND_CAP_CONFIRMED?: string;
+  ASK_LIMITED_PILOT?: string;
   ASK_APPROVED_UNTIL?: string;
   ASK_PROBE_APPROVED?: "fixed-once";
   ASK_PROBE_SHA256?: string;
@@ -73,7 +74,7 @@ function json(data: unknown, status = 200) {
   }});
 }
 
-async function readQuestion(req: Request): Promise<string | null> {
+async function readQuestion(req: Request): Promise<{question:string; context:string[]} | null> {
   const length = Number(req.headers.get("content-length"));
   if (length > 1024 || !req.body || req.headers.get("content-encoding")) return null;
   const reader = req.body.getReader();
@@ -87,8 +88,10 @@ async function readQuestion(req: Request): Promise<string | null> {
       bytes.set(value, offset); offset += value.byteLength;
     }
     const body = JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes.subarray(0, offset)));
-    if (!body || Object.keys(body).length !== 1 || !validQuestion(body.question)) return null;
-    return body.question.trim();
+    if (!body || !validQuestion(body.question) || Object.keys(body).some(k => k !== "question" && k !== "context")) return null;
+    const context: unknown = body.context === undefined ? [] : body.context;
+    if (!Array.isArray(context) || context.length > 2 || !context.every(id => facts.some(f => f.id === id))) return null;
+    return {question:body.question.trim(), context};
   } catch { return null; }
 }
 
@@ -112,7 +115,11 @@ export default {
     if (!probe && (env.ASK_ENABLED !== "yes" || env.ASK_PROBE_SHA256 || env.ASK_PROBE_FROM || env.ASK_PROBE_UNTIL ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(env.ASK_APPROVED_UNTIL || "") ||
       !(until > now && until - now <= 31 * 86400000))) return unavailable();
-    if (!ip || (probe ? env.ASK_PROBE_APPROVED !== "fixed-once" : env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes") ||
+    // Public pilot explicitly authorizes application-only quotas for at most
+    // 48 hours. Never infer or claim a provider-side spending cap.
+    const pilot = env.ASK_LIMITED_PILOT === "mercury-3,25/day,250/month" &&
+      env.ASK_PROVIDER_SPEND_CAP_CONFIRMED === "no" && until - now <= 2 * 86400000;
+    if (!ip || (probe ? env.ASK_PROBE_APPROVED !== "fixed-once" : !pilot && env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes") ||
       !env.ASK_VAULT || env.ASK_VAULT.length > 4096 || !env.ASK_PASSWORD || env.ASK_PASSWORD.length > 1024 ||
       env.ASK_INCEPTION_MODEL !== ladder[0].model ||
       !env.ASK_GLOBAL_BUDGET) return unavailable();
@@ -121,7 +128,8 @@ export default {
       const group = check ? "readiness" : "question";
       if (!probe && (!env.ASK_PER_VISITOR || !env.ASK_PER_LOCATION)) return unavailable();
       if (!probe && !(await env.ASK_PER_VISITOR!.limit({key: group + ":" + ip})).success) return limit();
-      const question = probe ? "Who is Malay?" : check ? null : await readQuestion(req);
+      const input = probe ? {question:"Who is Malay?", context:[]} : check ? null : await readQuestion(req);
+      const question = input?.question;
       if (!check && !question) return json({error:"invalid_question"},400);
       if (!probe && !(await env.ASK_PER_LOCATION!.limit({key:group})).success) return limit();
       if (probe) diagnostic = "vault_unlock";
@@ -141,7 +149,7 @@ export default {
       if (probe) diagnostic = "execution";
       const signal = AbortSignal.any([req.signal, AbortSignal.timeout(9000)]);
       return json(await lookup(question, {
-        ...isolated, ladder, signal, live:true,
+        ...isolated, ladder, signal, live:true, context:input?.context,
       }));
     } catch { return unavailable(); }
   },

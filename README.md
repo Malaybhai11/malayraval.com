@@ -40,17 +40,18 @@ revert the bad commit on `main` and let Cloudflare build the revert.
 
 ## Ask Malay — /labs/#ask-malay
 
-Default release: a static, credential-free preview. The dedicated browser Worker runs the
-pinned keyking-sdk with a public test fixture. The primary returns a simulated 429, then
-the fallback selects approved fact IDs by local keyword matching. This is **not live AI**.
-Labels, attempt order, failure status and elapsed SDK time come from SDK metadata.
-The display renders only reviewed answers and relative links, never generated HTML.
-No network API is provided to the preview bundle: esbuild injects a narrow mock fetch
-and the Worker script also has a connect-src 'none' policy in production. The browser
-downloads the script from this site. The public demo never transmits the question.
-No saved history, keys or account. TypeScript and the preview are built with Node 22.
-Use npm run build before npm test. The prebuild and predev scripts regenerate the
-ignored public/ask-malay-demo.js deterministically; do not put secrets in fixtures.
+The public Ask panel is live-only. It checks the same-origin Worker before
+showing a form. While disabled or limited, it displays links instead of a
+local answer. Selecting a sample only fills the field. Pressing Send passes
+one question, reviewed facts and up to two previous source IDs to Inception
+Mercury 3 via KeyKing. This is semantic source selection: the model returns
+only IDs, and the browser displays reviewed excerpts with source links.
+A four-turn transcript stays in page memory and Clear chat removes it.
+No previous question text goes to the API. The provider may retain requests.
+
+The independent 429 simulator is explicitly a mock exercise, not a fallback.
+The reproducible no-key SDK test fixture runs offline during npm test only;
+the chat application never imports it.
 
 ### Secure owner setup (off until separately reviewed and approved)
 
@@ -117,17 +118,28 @@ does not authorize public use.
 
 #### Public mode (separate approval required)
 
-Only for the reviewed optional profile with no probe fields: `ASK_ENABLED=yes`,
+The optional profile defaults to off. Confirm a successful real owner test
+and explicit approval before activating. For a short app-limited pilot only,
+set ASK_LIMITED_PILOT to `mercury-3,25/day,250/month`, leave the provider
+spend-cap flag set to `no`, set ASK_ENABLED to `yes`, choose an explicit
+UTC expiry within **48 hours**, and retain all app counters. Across an
+arbitrary 48-hour window the pilot can span 3 UTC days (at most 75 requests).
+This is not a provider-side currency cap. No pilot is enabled by this commit.
+Rollback: return to `worker/stage.ts` with the same class binding and
+migration, then verify 503 for GET and POST and public asset availability.
+
+Only for an independently approved longer public window with hard external
+caps and no probe or pilot fields: `ASK_ENABLED=yes`,
 `ASK_PROVIDER_SPEND_CAP_CONFIRMED=yes`, `ASK_APPROVED_UNTIL` as UTC
-YYYY-MM-DDTHH:mm:ssZ within 31 days, `ASK_INCEPTION_MODEL=mercury-3`. Only `NEXT_PUBLIC_ASK_LIVE=1` enables
-frontend discovery in a paired build. It carries no credential. Readiness
+YYYY-MM-DDTHH:mm:ssZ within 31 days, `ASK_INCEPTION_MODEL=mercury-3`. Readiness
 requires valid configuration, a decryptable scoped vault and remaining quota.
-The visitor still has to opt in. Queries go only to Inception.
+The visitor must press Send. Queries go only to Inception.
 The provider may retain these requests. The model selects at most two source IDs;
 the UI renders reviewed text and citations only. No tools, arbitrary URLs,
 model-generated prose, raw errors or reasoning are shown. No app prompt logs.
 
-Limits: 220 characters, 1,024 body bytes, one non-streaming SDK attempt,
+Limits: 220 characters, 1,024 body bytes, 4,096 bytes for the prepared SDK
+payload, one non-streaming SDK attempt,
 96 output tokens, instant reasoning mode, 4 seconds per attempt,
 8.5 seconds overall SDK timeout, 9-second abort and 11.5-second client timeout.
 The edge gates are approximate (3 per IP and 15 per location per minute per

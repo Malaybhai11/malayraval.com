@@ -25,18 +25,10 @@
 .powered img { flex: none; }
 .panel .arrow { width: 1.03em; height: 1.03em; flex: none; }
 .panel .mode { color: var(--muted); font-size: .89rem; line-height: 1.5; max-width: 69ch; margin-block: .72rem 1.1rem; }
-.optIn {
-  display: flex;
-  gap: .65rem;
-  align-items: center;
-  min-height: 44px;
-  margin-bottom: .85rem;
-  cursor: pointer;
-  font-size: .88rem;
-  line-height: 1.45;
-}
-.optIn input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
-.optIn:has(:checked) { color: var(--accent); }
+.privacy { font-size: .82rem; color: var(--muted); line-height: 1.4; margin: 0 0 .75rem; }
+.panel .reset { border: 0; padding: 0; color: var(--accent); background: transparent; font-size: .83rem; text-decoration: underline; text-underline-offset: .22em; }
+.question { width: fit-content; max-width: 95%; margin: 0 0 .9rem auto; background: var(--accent-soft); border-radius: .8rem .8rem 0 .8rem; padding: .65rem .95rem; font-weight: 720; overflow-wrap: anywhere; }
+.result + .result { border-top: 1px solid var(--line); padding-top: 1.25rem; }
 .form {
   display: flex;
   align-items: stretch;
@@ -178,13 +170,13 @@
 /* The receipt is already complete. Only its decoration and emphasis move,
    never the data, focus, or order in which assistive technology receives it. */
 @media (prefers-reduced-motion: no-preference) {
-  .form, .panel button, .panel .arrow, .optIn {
+  .form, .panel button, .panel .arrow {
     transition: transform 190ms var(--ease-out), color 170ms, background-color 170ms, border-color 170ms, box-shadow 220ms;
   }
   .panel button:active:not([aria-disabled="true"]) { transform: scale(.975); }
   .form button:focus-visible .arrow, .fact a:focus-visible .arrow { transform: translateX(3px); }
   .spinner { animation: turn .78s linear infinite; }
-  .optIn, .mode, .message { animation: arrive 230ms var(--ease-out) both; }
+  .question, .mode, .message { animation: arrive 230ms var(--ease-out) both; }
   .fact, .receipt { animation: arrive 330ms var(--ease-out) both; }
   .fact + .fact { animation-delay: 48ms; }
   .fact a { animation: arrive 310ms 68ms var(--ease-out) both; }
@@ -210,3 +202,5 @@
 @keyframes stepIn { from { opacity: .65; } }
 @keyframes connect { from { transform: scaleY(0); } }
 @keyframes light { from { box-shadow: 0 0 0 4px #ffffff20; } to { box-shadow: 0 0 0 8px transparent; } }
+
+.panel .message a {padding: .4rem .4rem .4rem 0; min-height: 44px;}

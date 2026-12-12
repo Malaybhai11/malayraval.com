@@ -156,3 +156,32 @@ test("SDK accepts short nonempty passphrases; empty, oversized or invalid creden
     }finally{await harness.dispose()}
   }
 });
+
+test("bounded pilot permits only cited follow-up context and never asserts a provider cap", async()=>{
+  const pilot={ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no",ASK_LIMITED_PILOT:"mercury-3,25/day,250/month"};
+  const {request,calls,dispose}=await fixture({overrides:pilot});
+  try{
+    assert.deepEqual(await (await request()).json(),{ready:true});
+    for(const c of [["bio","now","projects"],["secret"],"arbitrary history",null]){
+      assert.equal((await request("What about that?",c)).status,400);
+    }
+    assert.equal(calls.length,0);
+    assert.deepEqual((await (await request("What about that?",["keyking"])).json()).ids,["keyking"]);
+    assert.equal(calls.length,1);
+    assert.ok(calls[0].validAuth && calls[0].validBody);
+    const payment=await (await request("Payment needed")).json();
+    assert.equal(payment.outcome,"failed");
+    assert.equal(payment.attempts.length,1);
+    assert.equal(payment.attempts[0].status,402);
+    assert.equal(calls.length,2);
+    assert.doesNotMatch(JSON.stringify(payment),/private upstream|mock-only/);
+    const lengthy=await (await request("文".repeat(220),["projects","failover"])).json();
+    assert.equal(lengthy.outcome,"answer");
+    assert.ok(calls.every(c=>c.validBody));
+  }finally{await dispose()}
+  const long=await fixture({overrides:{...pilot,ASK_APPROVED_UNTIL:new Date(Date.now()+3*86400000).toISOString().split(".")[0]+"Z"}});
+  try{
+    assert.equal((await long.request()).status,503);
+    assert.equal(long.calls.length,0);
+  }finally{await long.dispose()}
+});
