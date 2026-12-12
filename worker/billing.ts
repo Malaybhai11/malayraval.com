@@ -1,18 +1,27 @@
 // https://docs.inceptionlabs.ai/resources/error-codes
-// Only move off the affected account in a separately approved independent
-// pool. Do not infer independent funding from the status or key count.
-export function accountBillingOnly(body?:string) {
-  if (!body || body.length>2048) return false;
-  let item;
-  try { item=JSON.parse(body); } catch { return false; }
-  const object=(value:unknown) => value && typeof value==="object" && !Array.isArray(value);
-  if (!object(item) || Object.keys(item).length!==1 || !object(item.error)) return false;
-  const error=item.error;
-  if (Object.keys(error).some(k=>!["message","type","code","scope","param"].includes(k)) || error.param!=null) return false;
-  const match=(field:unknown,re:RegExp)=>field==null || (typeof field==="string" && re.test(field));
-  return match(error.scope,/^(?:key|api_key|credential|account)$/i) &&
-    match(error.code,/^(?:payment_required|inactive_account|account_inactive|billing_inactive)$/i) &&
-    match(error.type,/^(?:payment_required|billing_error|invalid_request_error|account_inactive|inactive_account)$/i) &&
-    typeof error.message==="string" &&
-    /^(?:account is inactive|payment required|billing is inactive)\.?$/i.test(error.message.trim());
+// Inception 402 is a billing/quota denial; never infer independent funding
+// from it. Only an owner-confirmed independent pool can contain another key.
+// A provider/shared policy indication, unknown scope, malformed or oversized
+// structured error always stops. No message or billing metadata leaves here.
+export function accountBillingOnly(body="") {
+  if (body.length>2048) return false;
+  let text=body.trim();
+  if (text.startsWith("{") || text.startsWith("[") || text.startsWith('"')) {
+    try {
+      let unknown=false;
+      const json=JSON.parse(text,(k,v)=>{
+        if (/^(?:scope|limit_scope|billing_scope|applies_to)$/i.test(k) &&
+            (typeof v!=="string" || !/^(?:api_key|key|credential|account)$/i.test(v))) unknown=true;
+        return v;
+      });
+      if (unknown || Array.isArray(json)) return false;
+      text=JSON.stringify(json);
+    } catch { return false; }
+  }
+  // Match both human-readable messages and machine enums. A blank / scalar
+  // 402 still carries the provider-documented HTTP meaning. Never treat any
+  // authorization, suspension, trial or rate-limiting response as billable.
+  const normalized=text.toLowerCase().replaceAll("https://platform.inceptionlabs.ai/","").replace(/[^a-z0-9]+/g," ");
+  if (/organi[sz]ation|(?:^| )org(?: |$)|provider|project|service|platform|workspace|team|tenant|policy|common|global|region|shared|across|system wide|all accounts|all keys|all users|abuse|fraud|suspension|suspend|block|ban(?:ned)?\b|disabled|forbidden|unauthori[sz]ed|invalid (?:api )?key|access denied|restricted|enforcement|trial|free tier|bonus|promo|rate limit|retry after|too many requests|spend(?:ing)? cap|hard limit|security|terms of use/.test(normalized)) return false;
+  return !text || /payment|billing|inactive|balance|credit|quota|funds|402/.test(normalized);
 }

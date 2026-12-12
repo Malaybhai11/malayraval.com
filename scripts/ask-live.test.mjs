@@ -241,10 +241,11 @@ async function independent(opts={}) {
     authorization:"independent-once",attempts:20,digest:createHash("sha256").update(token).digest("hex"),
     from:new Date(Date.now()-5000).toISOString(),until:new Date(Date.now()+295000).toISOString(),
   });
-  const engine=await fixture({poolSize:20,owner:true,...opts,overrides:{
+  const remainderGrant=JSON.stringify({...JSON.parse(grant),authorization:"independent-remainder-once",attempts:18});
+  const engine=await fixture({poolSize:20,owner:true,...opts,remainderGrant,overrides:{
     ASK_OWNER_GRANT:grant,ASK_INCEPTION_POOL:"independent-v1",ASK_POOL_ATTEMPTS:"20",...opts.overrides,
   }});
-  return {...engine,run:()=>engine.probe(token)};
+  return {...engine,run:()=>engine.probe(token),resume:()=>engine.probe(token,undefined,true)};
 }
 test("a single SDK call can advance through independent billing failures; provider-wide failures stop",beforeSunset,async()=>{
   for (const [size,failCount] of [[19,1],[20,19],[20,20]]) {
@@ -292,8 +293,8 @@ test("a pilot is bound to the owner-verified ciphertext, skips rejected accounts
 test("global limits, unclear billing scope, authentication, incomplete generation and timeouts never rotate the Inception pool",beforeSunset,async()=>{
   for (const poolFailure of [
     {body:{error:{message:"Account is inactive",scope:"organization"}}},
-    {body:{error:{message:"Payment required",code:"quota_exceeded"}}},
-    {body:{error:{message:"Account quota exceeded"}}},
+    {body:{error:{message:"Payment required",code:"organization_quota_exceeded"}}},
+    {body:{error:{message:"Shared quota exceeded"}}},
     {body:{error:{message:"Service disabled by provider"}}},
     {body:{error:{message:"Payment required",scope:"project"}}},
     {body:{error:{message:"Unknown failure"}}},
@@ -357,4 +358,32 @@ test("upstream slots also have a shared atomic cap for all 402s, independent of 
     assert.equal(results.filter(s=>s===429).length,5);
     assert.equal((await hit("",binding)).status,429);
   }finally{await e.dispose()}
+});
+
+test("same-vault remainder must exclude both historical accounts and must not replay the earlier proof",beforeSunset,async()=>{
+  for(const poolSize of [19,20]){
+    const h=await independent({poolSize,combined:true,repeat:true,failCount:poolSize-2,
+      poolFailure:{prior:true,body:{detail:"Insufficient billing balance"}},
+      overrides:{ASK_INCEPTION_POOL:"independent-remainder-v2",ASK_POOL_ATTEMPTS:"18"}});
+    try{
+      assert.equal((await h.resume()).status,503);
+      assert.equal(h.calls.length,0);
+      // A previous closed-at-first-account fixture uses the same ciphertext.
+      const initial=await (await h.run()).json();
+      assert.equal(initial.outcome,"failed");
+      assert.deepEqual(h.calls.map(c=>c.position),[0]);
+      assert.equal((await h.request()).status,503);
+      const answer=await (await h.resume()).json();
+      assert.deepEqual(answer.ids,["bio"]);
+      assert.equal(answer.attempts.length,poolSize-2);
+      assert.deepEqual(h.calls.slice(1).map(c=>c.position),Array.from({length:poolSize-2},(_,i)=>i+1));
+      assert.equal((await h.run()).status,429);
+      assert.equal((await h.resume()).status,429);
+      assert.equal((await h.request()).status,200);
+      const live=await (await h.request("What about that?",["keyking"])).json();
+      assert.deepEqual(live.ids,["keyking"]);
+      assert.equal(live.attempts.length,1);
+      assert.equal(h.calls.at(-1).position,poolSize-2);
+    }finally{await h.dispose()}
+  }
 });

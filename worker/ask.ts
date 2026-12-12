@@ -43,15 +43,25 @@ async function scope(vault: string, password: string, funded?: string, marshell?
   let pool="";
   let keysPerTier=1;
   if (poolMode || poolAttempts) {
-    if (funded || marshell || poolMode!=="independent-v1" ||
+    const remainder=poolMode==="independent-remainder-v2";
+    if (funded || marshell || (!remainder && poolMode!=="independent-v1") ||
         !/^(?:[2-9]|1[0-9]|20)$/.test(poolAttempts??"") || Date.now()>=cutoff) return "no_authorized_route";
-    const keys=[...new Set(entries.filter(e=>e.provider.toLowerCase()==="inception").map(e=>e.key))];
+    let keys=[...new Set(entries.filter(e=>e.provider.toLowerCase()==="inception").map(e=>e.key))];
     if (keys.length<2 || keys.length>20 || !keys.every(acceptable)) return "no_authorized_route";
+    if (remainder) {
+      // Exclude both credential identities already rejected in earlier checks.
+      // The same vault has the same insertion and SDK lexical order.
+      const retired=new Set([keys[0],[...keys].sort()[0]]);
+      if (retired.size!==2 || Number(poolAttempts)>18) return "no_authorized_route";
+      keys=keys.filter(key=>!retired.has(key));
+      if (!keys.length) return "no_authorized_route";
+    }
     keysPerTier=Math.min(keys.length,Number(poolAttempts));
     // Bind the one-shot owner approval to this exact ciphertext, inside
     // the Worker only. A later replacement must never inherit approval.
     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(vault));
     pool=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+    if (remainder) pool="v2:"+pool;
     for(const key of keys) candidates.push({provider:"Inception",model:"mercury-3",key});
   } else if (groq) candidates.push({provider:"Groq",model:"openai/gpt-oss-20b",key:groq});
   if (!pool && gemini && gemini!==groq) candidates.push({provider:"Gemini",model:"gemini-3.1-flash-lite",key:gemini});

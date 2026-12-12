@@ -184,7 +184,14 @@ The worker-only build in `scripts/build-cited-sdk.mjs` checks the pinned
 KeyKing 3.1.1 router hash before adding the budget admission callback and
 narrow retry policy. It edits no installed package, global fetch or endpoint.
 See [Inception error codes](https://docs.inceptionlabs.ai/resources/error-codes):
-402 can also mean quota exhaustion. Only unambiguous inactive billing/payment
-responses in the explicitly authorized independent pool can advance. Service,
-organization, project and quota denials, unknown body formats, Retry-After,
+402 can also mean quota exhaustion. A documented account payment rejection in the explicitly authorized independent pool can advance. Service,
+organization, project and common quota denials, unknown scopes, Retry-After,
 429, auth failures and timeouts stop. No error body leaves the Worker.
+
+The separate `independent-remainder-once` grant (numeric `attempts:18`)
+requires the exact prior closed-at-first-account binding. It rejects any
+changed ciphertext and excludes the two historically declined credentials
+(first in the original vault, first in fresh SDK order). The earlier grant
+is never reset. A successful result can be used only with the separately
+approved `independent-remainder-v2` policy and a 2–18 attempt limit, no
+single-slot configuration. All UTC, deadline, and decommission gates apply.

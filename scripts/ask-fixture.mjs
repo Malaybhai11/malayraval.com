@@ -10,7 +10,7 @@ const google = "https://generativelanguage.googleapis.com/v1beta/openai/chat/com
 const inception = "https://api.inceptionlabs.ai/v1/chat/completions";
 const model = "openai/gpt-oss-20b";
 
-export async function fixture({overrides={}, poolSize=0, combined=false, failCount=0, poolFailure, repeat=false, shape="normal", edgeLimit=100, owner=false, password=randomBytes(24).toString("hex")}={}) {
+export async function fixture({overrides={}, poolSize=0, combined=false,remainderGrant, failCount=0, poolFailure, repeat=false, shape="normal", edgeLimit=100, owner=false, password=randomBytes(24).toString("hex")}={}) {
   const salt = randomBytes(32), iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm",pbkdf2Sync(password,salt,100000,32,"sha256"),iv);
   const token = "mock-only.token-without-provider-prefix";
@@ -31,6 +31,7 @@ export async function fixture({overrides={}, poolSize=0, combined=false, failCou
     export {AskBudget} from "./worker/budget.ts";
     export default {fetch(req,env){
       const probe=req.headers.get("x-ask-mode")==="owner-probe-v1";
+      if(probe && req.headers.get("x-test-remainder")==="true") return owner.fetch(req,{...env,ASK_OWNER_GRANT:env.TEST_GRANT});
       return probe ? owner.fetch(req,env) : ask.fetch(req,env);
     }};
   `}} : {entryPoints:[owner ? "worker/owner.ts" : "worker/ask.ts"]};
@@ -44,7 +45,7 @@ export async function fixture({overrides={}, poolSize=0, combined=false, failCou
       ASK_PER_LOCATION:{namespace_id:"2",simple:{limit:edgeLimit,period:60}},
     },
     bindings:{
-      ASK_VAULT:vault,ASK_PASSWORD:password,ASK_ROUTE_POLICY:"cited-v2",
+      TEST_GRANT:remainderGrant??"",ASK_VAULT:vault,ASK_PASSWORD:password,ASK_ROUTE_POLICY:"cited-v2",
       ASK_ENABLED:"yes",ASK_PROVIDER_SPEND_CAP_CONFIRMED:"yes",
       ASK_APPROVED_UNTIL:new Date(Date.now()+3600000).toISOString().split(".")[0]+"Z",...overrides,
     },
@@ -66,6 +67,7 @@ export async function fixture({overrides={}, poolSize=0, combined=false, failCou
         data.messages.length===2 && data.messages[0].role==="system" && data.messages[1].role==="user" &&
         (combined || !owner || q==="Who is Malay?") && Buffer.byteLength(JSON.stringify(data)) <= 4096});
       if(poolSize && position<(typeof failCount==="function"?failCount(q):failCount)) {
+        if(poolFailure?.prior && position===0) return Response.json({error:{message:"Unknown failure"}},{status:402});
         if(poolFailure==="partial")return Response.json({choices:[{message:{content:'{"ids":["bio"]}'},finish_reason:"length"}]});
         if(poolFailure==="slow") await new Promise(resolve=>setTimeout(resolve,4200));
         return Response.json(poolFailure?.body??{error:{message:"Account is inactive",type:"billing_error",code:"account_inactive"}},
@@ -89,8 +91,8 @@ export async function fixture({overrides={}, poolSize=0, combined=false, failCou
       body:method==="POST" ? JSON.stringify({question,context}):undefined,
     });
   }
-  const probe=(proof,body)=>engine.dispatchFetch(origin+"/api/ask-malay",{
-    method:"POST",headers:{"CF-Connecting-IP":"192.0.2.10","X-Ask-Mode":"owner-probe-v1","Authorization":"Bearer "+proof},body,
+  const probe=(proof,body,remainder=false)=>engine.dispatchFetch(origin+"/api/ask-malay",{
+    method:"POST",headers:{"CF-Connecting-IP":"192.0.2.10","X-Ask-Mode":"owner-probe-v1","Authorization":"Bearer "+proof,"x-test-remainder":String(remainder)},body,
   });
   return {request,probe,calls,dispose:()=>engine.dispose()};
 }

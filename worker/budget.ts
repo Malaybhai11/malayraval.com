@@ -21,7 +21,7 @@ export class AskBudget {
         (!reserve && (route!=="/" || request.method!=="GET"))) return new Response(null,{status:405});
     const pool=request.headers.get("x-pool") ?? "";
     const position=Number(request.headers.get("x-position"));
-    if ((pool && !/^[a-f0-9]{64}$/.test(pool)) || !Number.isInteger(position) || position<0 || position>19 || ((verify || close) && !pool))
+    if ((pool && !/^(?:v2:)?[a-f0-9]{64}$/.test(pool)) || !Number.isInteger(position) || position<0 || position>19 || ((verify || close) && !pool))
       return new Response(null,{status:400});
     const date = new Date().toISOString();
     const buckets = [[date.slice(0, 10),25],[date.slice(0,7),250]] as const;
@@ -29,11 +29,19 @@ export class AskBudget {
     const count=(key:string)=>[...sql.exec("SELECT count FROM quota WHERE bucket = ?",key)][0]?.count;
     const add=(key:string)=>sql.exec("INSERT INTO quota VALUES (?, 1) ON CONFLICT(bucket) DO UPDATE SET count = count + 1",key);
     const result=this.store.transactionSync(()=>{
-      const grant=pool?"owner-independent-pool-v1":"owner-probe-marshell-primary-v1";
+      const remainder=pool.startsWith("v2:");
+      const grant=remainder?"owner-independent-remainder-v2":pool?"owner-independent-pool-v1":"owner-probe-marshell-primary-v1";
       const binding="pool:"+pool;
       const skip=count(binding)??0;
       if (probe && count(grant)) return {status:429};
-      if (pool && !probe && (count("closed:"+pool) || count(binding)===undefined || (!attempt && !verify && !count("verified:"+pool)))) return {status:403};
+      if (probe && remainder) {
+        // The new approval is for the SAME vault with no success and no advancement past the first
+        // account. No re-binding, reset of a consumed grant or previous win.
+        const original=pool.slice(3);
+        if (!count("owner-independent-pool-v1") || count("pool:"+original)!==0 ||
+          count("verified:"+original)) return {status:403};
+      }
+      if (pool && !probe && (count("closed:"+pool) || count(binding)===undefined || (!attempt && !verify && !close && !count("verified:"+pool)))) return {status:403};
       if (close) { add("closed:"+pool); return {status:204}; }
       if (verify) {
         if (position!==skip) return {status:409};
