@@ -39,7 +39,10 @@ export default async function ProjectPage({params}: Props) {
       <section><p className="eyebrow">02 / APPROACH</p><h2>What I built</h2><p>{p.approach}</p></section>
     </div>
     <ul className="subjects" aria-label="Project topics">{p.subjects.map(subject=><li key={subject}>{subject}</li>)}</ul>
-    <div className="hero-actions"><a className="primary" href={p.href}>{p.href.includes("github.com")?"View repository":"Visit project"} <span aria-hidden="true">↗</span></a>{"source" in p && <a className="text-link" href={p.source}>Source code ↗</a>}</div>
+    <div className="hero-actions"><a className="primary" href={p.href}>{p.href.includes("github.com")?"View repository":"Visit project"} <span aria-hidden="true">↗</span></a>{"source" in p && <a className="text-link" href={p.source}>Source code ↗</a>}
+      {p.slug === "keyking" && <Link className="text-link" href="/labs/#keyking">Simulate failover →</Link>}
+      {p.slug === "ledgion-hrms" && <Link className="text-link" href="/labs/#attendance">Try a punch review →</Link>}
+    </div>
     <div className="next-project"><span className="eyebrow">NEXT PROJECT</span><Link href={"/projects/"+next.slug+"/"}>{next.title} <span aria-hidden="true">↗</span></Link></div>
   </main>;
 }

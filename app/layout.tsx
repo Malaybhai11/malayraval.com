@@ -4,13 +4,13 @@ import { github, linkedin, origin } from "./data";
 import "./site.css";
 import { Signature } from "./signature";
 
-const description = "Malay Raval builds developer tools and business software. Explore KeyKing, Marshell, Ledgion and more.";
+const description = "Malay Raval is a software developer in Jamnagar, India. Explore Ledgion, KeyKing and Marshell through working demos, project screenshots and engineering notes.";
 export const metadata: Metadata = {
   metadataBase: new URL(origin),
-  title: { default: "Malay Raval · Software developer", template: "%s · Malay Raval" },
+  title: { default: "Malay Raval · Software developer behind Ledgion and KeyKing", template: "%s · Malay Raval" },
   description,
   openGraph: {
-    type: "website", title: "Malay Raval · Software developer", description, url: origin,
+    type: "website", title: "Malay Raval · Software developer behind Ledgion and KeyKing", description, url: origin,
     images: [{ url: "/social.png", width: 1200, height: 630, alt: "Malay Raval · Developer tools and business software" }],
   },
   twitter: { card: "summary_large_image", creator: "@MalayRaval11" },
@@ -29,13 +29,14 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
           <Link href="/#work">Work</Link>
           <Link href="/labs/">Labs</Link>
           <Link href="/notes/">Notes</Link>
+          <Link href="/now/">Now</Link>
           <Link href="/#contact">Contact</Link>
         </nav>
       </header>
       {children}
       <footer className="site-footer wrap">
         <Signature />
-        <div><Link href="/now/">Now</Link><a href={github}>GitHub <span aria-hidden="true">↗</span></a><a href={linkedin}>LinkedIn <span aria-hidden="true">↗</span></a></div>
+        <div><a href={github + "?tab=repositories"}>GitHub repos <span aria-hidden="true">↗</span></a><a href={linkedin}>LinkedIn <span aria-hidden="true">↗</span></a></div>
         <a href="#top" className="to-top" aria-label="Back to top">↑</a>
       </footer>
     </body></html>

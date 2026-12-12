@@ -3,7 +3,19 @@ import { readFileSync } from "node:fs";
 const content = (file) => readFileSync("out/" + file, "utf8");
 const home = content("index.html");
 assert.match(home, /<h1[^>]*>Malay Raval<\/h1>/);
-assert.match(home, /I build software systems, not just code/);
+assert.match(home, /explain a payslip/);
+assert.match(home, /Jamnagar, India/);
+const profile = JSON.parse(home.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1]);
+assert.equal(profile["@type"], "ProfilePage");
+assert.equal(profile.mainEntity.name, "Malay Raval");
+assert.equal(profile.mainEntity.url, "https://malayraval.com/");
+assert.equal(profile.mainEntity.sameAs.length, 2);
+assert.match(home, /href="#featured-lab"/);
+assert.match(home, /id="featured-lab"/);
+for (const [slug, id] of [["keyking", "keyking"], ["ledgion-hrms", "attendance"]]) {
+  assert.ok(content("projects/" + slug + "/index.html").includes('href="/labs/#' + id + '"'));
+  assert.ok(content("labs/index.html").includes('id="' + id + '"'));
+}
 assert.ok(readFileSync("out/malay-raval.webp").subarray(8, 12).equals(Buffer.from("WEBP")));
 assert.match(home, /malay@ledgion\.in/);
 assert.match(home, /https:\/\/malayraval\.com\/social\.png/);
