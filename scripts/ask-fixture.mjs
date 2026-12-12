@@ -10,8 +10,7 @@ const groq = "https://api.groq.com/openai/v1/chat/completions";
 const primary = "gpt-6-luna";
 const secondary = "openai/gpt-oss-20b";
 
-export async function fixture({overrides={}, extra=false, edgeLimit=100, owner=false}={}) {
-  const password = randomBytes(24).toString("hex");
+export async function fixture({overrides={}, extra=false, edgeLimit=100, owner=false, password=randomBytes(24).toString("hex")}={}) {
   const salt = randomBytes(32), iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm",pbkdf2Sync(password,salt,100000,32,"sha256"),iv);
   const entries = [

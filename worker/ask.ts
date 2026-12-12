@@ -103,7 +103,7 @@ export default {
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(env.ASK_APPROVED_UNTIL || "") ||
       !(until > now && until - now <= 31 * 86400000))) return unavailable();
     if (!ip || (probe ? env.ASK_PROBE_APPROVED !== "fixed-once" : env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes") ||
-      !env.ASK_VAULT || env.ASK_VAULT.length > 4096 || !env.ASK_PASSWORD || env.ASK_PASSWORD.length < 20 ||
+      !env.ASK_VAULT || env.ASK_VAULT.length > 4096 || !env.ASK_PASSWORD || env.ASK_PASSWORD.length > 1024 ||
       env.ASK_OPENAI_MODEL !== ladder[0].model || env.ASK_GROQ_MODEL !== ladder[1].model ||
       !env.ASK_GLOBAL_BUDGET) return unavailable();
     const limit = () => json({error:"rate_limited"},429);
@@ -114,8 +114,11 @@ export default {
       const question = probe ? "Who is Malay?" : check ? null : await readQuestion(req);
       if (!check && !question) return json({error:"invalid_question"},400);
       if (!probe && !(await env.ASK_PER_LOCATION!.limit({key:group})).success) return limit();
-      if (probe) diagnostic = "vault_check";
-      if (!await isScoped(env, env.ASK_VAULT, env.ASK_PASSWORD)) return unavailable();
+      if (probe) diagnostic = "vault_unlock";
+      if (!await isScoped(env, env.ASK_VAULT, env.ASK_PASSWORD)) {
+        if (probe) diagnostic = "provider_scope";
+        return unavailable();
+      }
       if (probe) diagnostic = "reservation";
       // Only a method, no request data, crosses into this one shared counter.
       const budget = env.ASK_GLOBAL_BUDGET.getByName("ask-malay-global");

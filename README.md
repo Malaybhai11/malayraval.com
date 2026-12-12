@@ -70,7 +70,9 @@ Keep it that way unless separately approved. Do not run an ad-hoc deploy.
    cannot verify financial limits or whether provider credentials work.
 2. In KeyKing export a new two-entry vault containing exactly one **OpenAI**
    and one **Groq** key, no personal or other providers. Use a unique random
-   password of at least 20 characters. Keep the password in a password manager.
+   password and store it in a password manager. Use the exact nonempty vault
+   passphrase (up to 1,024 characters). No trimming, padding or minimum length
+   beyond the nonempty check. The deployed SDK still has to decrypt the vault.
 3. Owner only: Cloudflare → Workers & Pages → malayraval-portfolio → Settings →
    Variables and Secrets → Add → Secret. Enter `ASK_VAULT` and `ASK_PASSWORD`
    separately as runtime secrets. Save/Deploy on the inert release. Never use

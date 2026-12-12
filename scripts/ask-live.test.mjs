@@ -110,7 +110,7 @@ test("owner probe is time-boxed, fixed input and atomically one-shot even under 
     authorization:"fixed-once",digest:createHash("sha256").update(token).digest("hex"),
     from:new Date(Date.now()-5000).toISOString(),until:new Date(Date.now()+295000).toISOString(),
   };
-  const {request,probe,calls,dispose}=await fixture({owner:true,overrides:{ASK_OWNER_GRANT:JSON.stringify(opts)}});
+  const {request,probe,calls,dispose}=await fixture({password:"synthetic-short",owner:true,overrides:{ASK_OWNER_GRANT:JSON.stringify(opts)}});
   try {
     assert.equal((await request()).status,503);
     assert.equal((await request("Who is Malay?")).status,503);
@@ -129,4 +129,27 @@ test("owner probe is time-boxed, fixed input and atomically one-shot even under 
     assert.equal((await expired.probe(token)).status,503);
     assert.equal(expired.calls.length,0);
   } finally {await expired.dispose()}
+});
+
+test("SDK accepts short nonempty passphrases; empty, oversized or invalid credentials fail closed",async()=>{
+  const short=await fixture({password:"short"});
+  try {
+    const result=await short.request("Who is Malay?");
+    assert.equal(result.status,200);
+    assert.deepEqual((await result.json()).ids,["bio"]);
+  }finally{await short.dispose()}
+  const {randomBytes,createHash}=await import("node:crypto");
+  const token=randomBytes(32).toString("hex");
+  const grant=JSON.stringify({authorization:"fixed-once",digest:createHash("sha256").update(token).digest("hex"),
+    from:new Date(Date.now()-5000).toISOString(),until:new Date(Date.now()+295000).toISOString()});
+  for(const [opts,issue] of [[{password:""},"configuration"],[{password:"a".repeat(1025)},"configuration"],
+    [{extra:true},"provider_scope"],[{overrides:{ASK_PASSWORD:"incorrect"}},"vault_unlock"]]){
+    const harness=await fixture({owner:true,...opts,overrides:{...opts.overrides,ASK_OWNER_GRANT:grant}});
+    try {
+      const result=await harness.probe(token);
+      assert.equal(result.status,503);
+      assert.deepEqual(await result.json(),{error:issue});
+      assert.equal(harness.calls.length,0);
+    }finally{await harness.dispose()}
+  }
 });
