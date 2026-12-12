@@ -1,5 +1,5 @@
 // Optional only: production's default wrangler.jsonc serves static files.
-import { decryptVault } from "keyking-sdk";
+import { KeyKing, decryptVault } from "./cited-sdk";
 import { lookup, type Ladder } from "../app/labs/ask/lookup";
 import { facts, validQuestion } from "../app/labs/ask/facts";
 export { AskBudget } from "./budget";
@@ -17,6 +17,8 @@ export interface Env {
   ASK_PROBE_UNTIL?: string;
   ASK_ROUTE_POLICY?: string;
   ASK_FUNDED_INCEPTION_SLOT?: string;
+  ASK_INCEPTION_POOL?: string;
+  ASK_POOL_ATTEMPTS?: string;
   ASK_MATCH_MARSHELL_PRIMARY?: "fresh";
   ASK_VAULT?: string;
   ASK_PASSWORD?: string;
@@ -28,19 +30,31 @@ export interface Env {
 }
 
 const origin = "https://malayraval.com";
-// No arbitrary model names or URLs from callers. In vault order, fix one
-// credential per eligible provider for the entire request. No key rotation.
+// Only portfolio-controlled providers and models. No caller-supplied routes.
 const policy = "cited-v2";
 const cutoff = Date.parse("2026-12-28T00:00:00Z");
-async function scope(vault: string, password: string, funded?: string, marshell?: "fresh") {
+async function scope(vault: string, password: string, funded?: string, marshell?: "fresh", poolMode?:string, poolAttempts?:string) {
   const entries = await decryptVault(vault,password);
   const acceptable = (s:string) => /^[A-Za-z0-9._~+/-]{1,512}={0,2}$/.test(s);
   const choose = (provider: string) =>
     entries.find(e=>e.provider.toLowerCase()===provider && acceptable(e.key))?.key;
   const candidates: {provider:"Groq"|"Gemini"|"Inception";model:string;key:string}[] = [];
   const groq = choose("groq"), gemini = choose("gemini");
-  if (groq) candidates.push({provider:"Groq",model:"openai/gpt-oss-20b",key:groq});
-  if (gemini && gemini!==groq) candidates.push({provider:"Gemini",model:"gemini-3.1-flash-lite",key:gemini});
+  let pool="";
+  let keysPerTier=1;
+  if (poolMode || poolAttempts) {
+    if (funded || marshell || poolMode!=="independent-v1" ||
+        !/^(?:[2-9]|1[0-9]|20)$/.test(poolAttempts??"") || Date.now()>=cutoff) return "no_authorized_route";
+    const keys=[...new Set(entries.filter(e=>e.provider.toLowerCase()==="inception").map(e=>e.key))];
+    if (keys.length<2 || keys.length>20 || !keys.every(acceptable)) return "no_authorized_route";
+    keysPerTier=Math.min(keys.length,Number(poolAttempts));
+    // Bind the one-shot owner approval to this exact ciphertext, inside
+    // the Worker only. A later replacement must never inherit approval.
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(vault));
+    pool=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+    for(const key of keys) candidates.push({provider:"Inception",model:"mercury-3",key});
+  } else if (groq) candidates.push({provider:"Groq",model:"openai/gpt-oss-20b",key:groq});
+  if (!pool && gemini && gemini!==groq) candidates.push({provider:"Gemini",model:"gemini-3.1-flash-lite",key:gemini});
   // No default Inception credential after a 402. Unlock one explicitly,
   // only with a separately confirmed, owner-approved funded slot (1-based).
   if (!candidates.length && funded && /^[1-9][0-9]?$/.test(funded) && Date.now()<cutoff) {
@@ -59,7 +73,7 @@ async function scope(vault: string, password: string, funded?: string, marshell?
     candidates.push({provider:"Inception",model:"mercury-3",key:primary});
   }
   if (!candidates.length) return "no_authorized_route";
-  const ladder:Ladder = candidates.map(({provider,model})=>({provider,model}));
+  const ladder:Ladder = (pool ? candidates.slice(0,1) : candidates).map(({provider,model})=>({provider,model}));
   const encode = new TextEncoder();
   const base64 = (data: Uint8Array) => btoa(String.fromCharCode(...data));
   const secret = base64(crypto.getRandomValues(new Uint8Array(32)));
@@ -73,7 +87,7 @@ async function scope(vault: string, password: string, funded?: string, marshell?
   const bytes = encode.encode(JSON.stringify(candidates.map(({provider,key})=>({provider,key}))));
   try {
     const payload = await crypto.subtle.encrypt({name:"AES-GCM",iv}, wrapping, bytes);
-    return {vault:"KK_VAULT_" + base64(new Uint8Array([...salt,...iv,...new Uint8Array(payload)])), password:secret,ladder};
+    return {vault:"KK_VAULT_" + base64(new Uint8Array([...salt,...iv,...new Uint8Array(payload)])), password:secret,ladder,pool,keysPerTier};
   } finally { bytes.fill(0); }
 }
 
@@ -156,24 +170,45 @@ export default {
       if (!check && !question) return json({error:"invalid_question"},400);
       if (!probe && !(await env.ASK_PER_LOCATION!.limit({key:group})).success) return limit();
       if (probe) diagnostic = "vault_unlock";
-      const isolated = await scope(env.ASK_VAULT, env.ASK_PASSWORD, env.ASK_FUNDED_INCEPTION_SLOT, env.ASK_MATCH_MARSHELL_PRIMARY);
+      const isolated = await scope(env.ASK_VAULT, env.ASK_PASSWORD, env.ASK_FUNDED_INCEPTION_SLOT, env.ASK_MATCH_MARSHELL_PRIMARY, env.ASK_INCEPTION_POOL, env.ASK_POOL_ATTEMPTS);
       if (typeof isolated === "string") {
         if (probe) diagnostic = isolated;
         return unavailable();
       }
       if (probe) diagnostic = "reservation";
-      // Only a method, no request data, crosses into this one shared counter.
+      // Never pass prompts, request headers or credentials to the counter.
       const budget = env.ASK_GLOBAL_BUDGET.getByName("ask-malay-global");
-      const slot = await budget.fetch(new Request(probe ? "https://counter.internal/probe" : "https://counter.internal/", {method:req.method}));
+      const {pool,ladder,keysPerTier}=isolated;
+      const counter=(path:string,method:string,position=0)=>budget.fetch(new Request("https://counter.internal"+path,{
+        method, headers:pool ? {"x-pool":pool,"x-position":String(position)} : {},
+      }));
+      const slot=await counter(probe ? "/probe" : "/",req.method);
       if (slot.status === 429) return limit();
-      if (slot.status !== 204 || Date.now() >= until || req.signal.aborted) return unavailable();
-      if (check) return json({ready:true,providers:isolated.ladder.map(r=>r.provider)});
+      const expiration=ladder[0].provider==="Inception"?Math.min(until,cutoff):until;
+      if (slot.status !== 204 || Date.now() >= expiration || req.signal.aborted) return unavailable();
+      const skip=Number(slot.headers.get("x-skip"));
+      if (!Number.isInteger(skip) || skip<0 || skip>=keysPerTier) return unavailable();
+      if (check) return json({ready:true,providers:ladder.map(r=>r.provider)});
       if (!question) return unavailable();
       if (probe) diagnostic = "execution";
-      const signal = AbortSignal.any([req.signal, AbortSignal.timeout(9000)]);
-      return json(await lookup(question, {
-        ...isolated, signal, live:true, context:input?.context,
-      }));
+      const signal = AbortSignal.any([req.signal, AbortSignal.timeout(Math.min(9000,Math.max(0,expiration-Date.now())))]);
+      const admit=async(index:number)=>{
+        if(signal.aborted || Date.now()>=expiration || index>=keysPerTier*ladder.length) return false;
+        const admitted=await counter("/attempt","POST",skip+index);
+        return admitted.status===204 && !signal.aborted && Date.now()<expiration;
+      };
+      const result=await lookup(question, {
+        ...isolated, sdk:KeyKing, skip, admit, signal, live:true, context:input?.context,
+      });
+      if (pool && result.outcome==="failed" && result.attempts.at(-1)?.status===402) {
+        // No approved route remains, or the rejection was ambiguous. Do not
+        // put the visitor in a retry loop or revisit a rejected account.
+        await counter("/closed","POST");
+      }
+      if (probe && pool && result.outcome==="answer" && result.ids.length===1 && result.ids[0]==="bio") {
+        if ((await counter("/verified","POST",result.attempts.length-1)).status!==204) return unavailable();
+      }
+      return json(result);
     } catch { return unavailable(); }
   },
 };

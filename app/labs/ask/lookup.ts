@@ -1,4 +1,4 @@
-import { KeyKing, type CompleteInfo, type KeyKingMeta } from "keyking-sdk";
+import type { KeyKing, CompleteInfo, KeyKingMeta } from "keyking-sdk";
 import { facts, validQuestion } from "./facts";
 
 export type Ladder = Array<{provider:"Groq"|"Gemini"|"Inception"|"OpenAI"; model:string}>;
@@ -10,25 +10,26 @@ export type Answer = {
 
 function receipt(meta: CompleteInfo | KeyKingMeta | undefined, ladder: Ladder) {
   const attempts: Attempt[] = [];
-  for (const attempt of meta?.attempts.slice(0,2) ?? []) {
+  for (const attempt of meta?.attempts.slice(0,20) ?? []) {
     const route = ladder.find(r => r.provider === attempt.provider && r.model === attempt.model);
     if (!route) continue;
     const status = attempt.status ?? attempt.statusCode;
-    const reason = ["auth","ratelimit","timeout","network","server","model","client"].find(x => x === attempt.error_code);
+    const reason = status===402 ? "Billing" : ["auth","ratelimit","timeout","network","server","model","client"].find(x => x === attempt.error_code);
     attempts.push({ ...route, ok: attempt.ok === true, ...(status && status >= 100 && status <= 599 ? { status } : {}), ...(reason ? { reason } : {}) });
   }
-  return {attempts, ms: meta && Number.isFinite(meta.latency_ms) ? Math.max(0, Math.round(meta.latency_ms)) : undefined, fallback: meta?.fallback};
+  return {attempts, ms: meta && Number.isFinite(meta.latency_ms) ? Math.max(0, Math.round(meta.latency_ms)) : undefined, fallback: meta?.fallback || (attempts.length>1 && attempts.at(-1)?.ok===true)};
 }
 
 export async function lookup(question: string, config: {
+  sdk: typeof KeyKing; admit?: (attempt:number)=>Promise<boolean>; skip?: number; keysPerTier?:number;
   vault: string; password: string; ladder: Ladder; signal?: AbortSignal; live?: boolean; context?: string[];
 }): Promise<Answer> {
   const { vault, password, ladder, signal } = config;
   let completion: CompleteInfo | undefined;
   if (!validQuestion(question)) return { outcome: "invalid", ids: [], attempts: [] };
   try {
-    const sdk = new KeyKing({
-      vault, password, routingRules: ladder, keysPerTier: 1, maxRetries: ladder.length,
+    const sdk = new config.sdk({
+      vault, password, routingRules: ladder, keysPerTier: config.keysPerTier ?? 1, maxRetries: ladder.length,
       debug: false, timeout: 4000, overallTimeout: 8500,
       onComplete: info => { completion = info; },
     });
@@ -48,7 +49,8 @@ export async function lookup(question: string, config: {
       ],
     };
     if (new TextEncoder().encode(JSON.stringify(request)).length > 4096) return {outcome:"invalid",ids:[],attempts:[]};
-    const reply = await sdk.chat.completions.create(request, { signal });
+    const options = { signal, admit:config.admit, skip:config.skip };
+    const reply = await sdk.chat.completions.create(request, options);
     const trace = receipt(reply._keyking ?? completion, ladder);
     const selection = reply.choices[0]?.message.content;
     if (!trace.attempts.at(-1)?.ok || !selection || selection.length > 100) return { ...trace, outcome: "failed", ids: [] };

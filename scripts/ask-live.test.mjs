@@ -232,3 +232,129 @@ test("distinct-provider fallback is bounded and no key rotation follows a billin
     assert.deepEqual(funds.calls,[{model:"mercury-3",validAuth:true,validBody:true}]);
   }finally{await funds.dispose()}
 });
+
+const beforeSunset={skip:Date.now()>=Date.parse("2026-12-28T00:00:00Z")};
+async function independent(opts={}) {
+  const {randomBytes,createHash}=await import("node:crypto");
+  const token=randomBytes(32).toString("hex");
+  const grant=JSON.stringify({
+    authorization:"independent-once",attempts:20,digest:createHash("sha256").update(token).digest("hex"),
+    from:new Date(Date.now()-5000).toISOString(),until:new Date(Date.now()+295000).toISOString(),
+  });
+  const engine=await fixture({poolSize:20,owner:true,...opts,overrides:{
+    ASK_OWNER_GRANT:grant,ASK_INCEPTION_POOL:"independent-v1",ASK_POOL_ATTEMPTS:"20",...opts.overrides,
+  }});
+  return {...engine,run:()=>engine.probe(token)};
+}
+test("a single SDK call can advance through independent billing failures; provider-wide failures stop",beforeSunset,async()=>{
+  for (const [size,failCount] of [[19,1],[20,19],[20,20]]) {
+    const h=await independent({poolSize:size,failCount,repeat:true});
+    try {
+      assert.equal((await h.request()).status,503);
+      assert.equal((await h.request("Who is Malay?")).status,503);
+      assert.equal(h.calls.length,0);
+      const r=await h.run();
+      assert.equal(r.status,200);
+      const answer=await r.json();
+      assert.equal(answer.outcome,failCount===size?"failed":"answer");
+      const count=Math.min(failCount+1,size);
+      assert.equal(answer.attempts.length,count);
+      assert.deepEqual(h.calls.map(c=>c.position),Array.from({length:count},(_,i)=>i));
+      assert.ok(h.calls.every(c=>c.validAuth && c.validBody));
+      assert.ok(answer.attempts.slice(0,failCount).every(a=>a.status===402 && a.reason==="Billing" && !a.ok));
+      if(failCount<size){
+        assert.deepEqual(answer.ids,["bio"]);
+        assert.equal(answer.fallback,true);
+        assert.equal(answer.attempts.at(-1).ok,true);
+      }
+      assert.doesNotMatch(JSON.stringify(answer),/mock-only|inactive|token|position|password|slot|192\.0\.2|Who is Malay|KK_VAULT_|providerError/i);
+      assert.equal((await h.run()).status,429);
+      assert.equal(h.calls.length,count);
+    }finally{await h.dispose()}
+  }
+});
+test("a pilot is bound to the owner-verified ciphertext, skips rejected accounts and returns a complete source only",beforeSunset,async()=>{
+  const h=await independent({combined:true,failCount:2});
+  try{
+    assert.equal((await h.request()).status,503);
+    assert.equal((await h.request("Who is Malay?")).status,503);
+    assert.equal(h.calls.length,0);
+    const answer=await (await h.run()).json();
+    assert.deepEqual(answer.ids,["bio"]);
+    assert.deepEqual(await (await h.request()).json(),{ready:true,providers:["Inception"]});
+    const follow=await (await h.request("What about that?",["keyking"])).json();
+    assert.deepEqual(follow.ids,["keyking"]);
+    assert.deepEqual(h.calls.map(c=>c.position),[0,1,2,2]);
+    assert.equal(follow.attempts.length,1);
+    assert.ok(h.calls.every(c=>c.validAuth && c.validBody));
+  }finally{await h.dispose()}
+});
+test("global limits, unclear billing scope, authentication, incomplete generation and timeouts never rotate the Inception pool",beforeSunset,async()=>{
+  for (const poolFailure of [
+    {body:{error:{message:"Account is inactive",scope:"organization"}}},
+    {body:{error:{message:"Payment required",code:"quota_exceeded"}}},
+    {body:{error:{message:"Account quota exceeded"}}},
+    {body:{error:{message:"Service disabled by provider"}}},
+    {body:{error:{message:"Payment required",scope:"project"}}},
+    {body:{error:{message:"Unknown failure"}}},
+    {headers:{"Retry-After":"30"}},{status:429},{status:401},{status:403},{status:503},"partial","slow",
+  ]){
+    const h=await independent({combined:true,failCount:1,poolFailure});
+    try{
+      const r=await h.run();
+      const answer=await r.json();
+      assert.equal(answer.outcome,"failed",JSON.stringify(poolFailure));
+      assert.deepEqual(answer.ids,[]);
+      assert.equal(h.calls.length,1);
+      assert.equal((await h.request()).status,503);
+      assert.doesNotMatch(JSON.stringify(answer),/mock-only|quota_exceeded|disabled by provider|inactive/i);
+    }finally{await h.dispose()}
+  }
+});
+test("a non-approved pool never makes a call and >20 credentials fail closed",beforeSunset,async()=>{
+  for(const n of [1,21]){
+    const h=await independent({poolSize:n});
+    try{
+      assert.equal((await h.run()).status,503);
+      assert.equal(h.calls.length,0);
+    }finally{await h.dispose()}
+  }
+});
+
+test("one visitor submit after an owner check advances within KeyKing, then quarantines an unresolved pool",beforeSunset,async()=>{
+  const h=await independent({combined:true,poolSize:20,failCount:q=>q==="Who is Malay?"?0:q==="What is KeyKing?"?19:20});
+  try{
+    assert.deepEqual((await (await h.run()).json()).ids,["bio"]);
+    assert.equal(h.calls.length,1);
+    const answer=await (await h.request("What is KeyKing?")).json();
+    assert.equal(answer.attempts.length,20);
+    assert.equal(answer.outcome,"answer");
+    assert.deepEqual(h.calls.slice(1).map(c=>c.position),Array.from({length:20},(_,i)=>i));
+    assert.equal((await (await h.request("What is a project?")).json()).outcome,"failed");
+    assert.equal((await h.request()).status,503);
+    assert.equal((await h.request("Who is Malay?")).status,503);
+    assert.equal(h.calls.length,22);
+  }finally{await h.dispose()}
+});
+
+test("upstream slots also have a shared atomic cap for all 402s, independent of question slots",async()=>{
+  const {build}=await import("esbuild");
+  const {Miniflare,convertV4MiniflareOptions}=await import("miniflare");
+  const code=(await build({stdin:{resolveDir:process.cwd(),contents:`
+    export {AskBudget} from "./worker/budget.ts";
+    export default {fetch(req,env){return env.BUDGET.getByName("one").fetch(req);}};
+  `},bundle:true,platform:"browser",format:"esm",write:false})).outputFiles[0].text;
+  const e=new Miniflare(convertV4MiniflareOptions({modules:true,script:code,cf:false,compatibilityDate:"2026-12-01",
+    durableObjects:{BUDGET:{className:"AskBudget",useSQLite:true}}}));
+  try{
+    const hit=(path,headers={})=>e.dispatchFetch("https://counter.internal/"+path,{method:"POST",headers});
+    const binding={"x-pool":"a".repeat(64)};
+    assert.equal((await hit("probe",binding)).status,204);
+    assert.equal((await hit("verified",binding)).status,204);
+    assert.equal((await hit("",{"x-pool":"b".repeat(64)})).status,403);
+    const results=await Promise.all(Array.from({length:55},async()=> (await hit("attempt",binding)).status));
+    assert.equal(results.filter(s=>s===204).length,50);
+    assert.equal(results.filter(s=>s===429).length,5);
+    assert.equal((await hit("",binding)).status,429);
+  }finally{await e.dispose()}
+});

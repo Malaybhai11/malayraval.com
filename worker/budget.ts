@@ -1,5 +1,5 @@
-// Optional SQLite Durable Object. All locations share *one* named object.
-// Storage contains only UTC bucket names and counts, never prompts, IPs or secrets.
+// One global SQLite object. UTC counters, a private digest of the encrypted
+// vault and a monotonic rejected-prefix count only. No keys, prompts or IPs.
 interface Counter {
   sql: { exec(statement: string, ...args: string[]): Iterable<{ count: number }> };
   transactionSync<T>(fn: () => T): T;
@@ -12,25 +12,54 @@ export class AskBudget {
   }
   async fetch(request: Request): Promise<Response> {
     const reserve = request.method === "POST";
-    if (!reserve && request.method !== "GET") return new Response(null, { status: 405 });
+    const route = new URL(request.url).pathname;
+    const probe = route === "/probe";
+    const attempt = route === "/attempt";
+    const verify = route === "/verified";
+    const close = route === "/closed";
+    if (!["/","/probe","/attempt","/verified","/closed"].includes(route) ||
+        (!reserve && (route!=="/" || request.method!=="GET"))) return new Response(null,{status:405});
+    const pool=request.headers.get("x-pool") ?? "";
+    const position=Number(request.headers.get("x-position"));
+    if ((pool && !/^[a-f0-9]{64}$/.test(pool)) || !Number.isInteger(position) || position<0 || position>19 || ((verify || close) && !pool))
+      return new Response(null,{status:400});
     const date = new Date().toISOString();
-    const buckets = [[date.slice(0, 10), 25], [date.slice(0, 7), 250]] as const;
-    const probe = reserve && new URL(request.url).pathname === "/probe";
-    const ok = this.store.transactionSync(() => {
-      if (probe && [...this.store.sql.exec("SELECT count FROM quota WHERE bucket = 'owner-probe-marshell-primary-v1'")].length) return false;
-      for (const [name, limit] of buckets) {
-        const [row] = this.store.sql.exec("SELECT count FROM quota WHERE bucket = ?", name);
-        if (row && row.count >= limit) return false;
+    const buckets = [[date.slice(0, 10),25],[date.slice(0,7),250]] as const;
+    const sql=this.store.sql;
+    const count=(key:string)=>[...sql.exec("SELECT count FROM quota WHERE bucket = ?",key)][0]?.count;
+    const add=(key:string)=>sql.exec("INSERT INTO quota VALUES (?, 1) ON CONFLICT(bucket) DO UPDATE SET count = count + 1",key);
+    const result=this.store.transactionSync(()=>{
+      const grant=pool?"owner-independent-pool-v1":"owner-probe-marshell-primary-v1";
+      const binding="pool:"+pool;
+      const skip=count(binding)??0;
+      if (probe && count(grant)) return {status:429};
+      if (pool && !probe && (count("closed:"+pool) || count(binding)===undefined || (!attempt && !verify && !count("verified:"+pool)))) return {status:403};
+      if (close) { add("closed:"+pool); return {status:204}; }
+      if (verify) {
+        if (position!==skip) return {status:409};
+        add("verified:"+pool);
+        return {status:204};
+      }
+      // Both budgets are independent. Charge every rejected attempt too.
+      for (const [key,limit] of buckets) {
+        if ((!attempt && (count(key)??0)>=limit) || (count(key+":calls")??0)>=2*limit) return {status:429};
+      }
+      if (attempt && pool) {
+        // An unambiguous billing rejection is the only way the Inception
+        // SDK route can reach the next index. Keep that prefix quarantined.
+        if (position<skip || position>skip+1) return {status:409};
+        if (position===skip+1) add(binding);
       }
       if (reserve) {
-        if (probe) this.store.sql.exec("INSERT INTO quota VALUES ('owner-probe-marshell-primary-v1', 1)");
-        for (const [name] of buckets) {
-          this.store.sql.exec("INSERT INTO quota VALUES (?, 1) ON CONFLICT(bucket) DO UPDATE SET count = count + 1",name);
+        if (probe) {
+          add(grant);
+          if(pool) sql.exec("INSERT INTO quota VALUES (?, 0)",binding);
         }
-        this.store.sql.exec("DELETE FROM quota WHERE bucket < ?", date.slice(0, 7));
+        for (const [key] of buckets) add(attempt?key+":calls":key);
+        sql.exec("DELETE FROM quota WHERE bucket < ?", date.slice(0, 7));
       }
-      return true;
+      return {status:204,skip};
     });
-    return new Response(null, { status: ok ? 204 : 429 });
+    return new Response(null,{status:result.status,headers:{"x-skip":String(result.skip??0)}});
   }
 }

@@ -71,7 +71,7 @@ Keep it that way unless separately approved. Do not run an ad-hoc deploy.
 2. Use the existing owner-approved encrypted KeyKing vault. The `cited-v2`
    routing policy uses one Groq (GPT-OSS 20B) and/or one
    Gemini (3.1 Flash-Lite) credential. The first eligible key in vault order is used per named
-   provider. Keys are never rotated on errors or across requests.
+   provider. These independent-provider routes never rotate keys.
    With no eligible alternatives, Inception is disabled unless the owner
    explicitly approves a funded, 1-based Inception-only slot. This route
    expires on December 28, 2026 UTC. Never select a series of slots to
@@ -141,11 +141,50 @@ the UI renders reviewed text and citations only. No tools, arbitrary URLs,
 model-generated prose, raw errors or reasoning are shown. No app prompt logs.
 
 Limits: 220 characters, 1,024 body bytes, 4,096 bytes for the prepared SDK
-payload, up to two non-streaming SDK attempts (one per provider),
+payload, normally up to two non-streaming SDK attempts (one per provider),
 96 output tokens per attempt, 4 seconds per attempt,
 8.5 seconds overall SDK timeout, 9-second abort and 11.5-second client timeout.
 The edge gates are approximate (3 per IP and 15 per location per minute per
 request category); the shared object atomically reserves at most 25 questions
-per UTC day and 250 per UTC month. Counts are not currency limits. Check real
+per UTC day and 250 per UTC month; a separate global budget also charges
+50 upstream attempts/day and 500/month, including rejected calls. Counts are not currency limits. Check real
 Worker CPU usage, provider restrictions, response shape and failure handling
 before public launch. No live failure falls back to the browser simulation.
+
+#### Independently authorized Inception accounts (optional, off by default)
+
+Only for a vault whose **distinct Inception credentials are each approved for
+this portfolio and billed separately**. A second key on the same account
+is not another billing scope. Do not use trial/bonus pools or try to escape
+account, provider or organization limits. Expiry is hard-coded before
+2026-12-28 00:00 UTC. Other providers and arbitrary models are excluded.
+No key, billing scope, API endpoint, credentials or route is accepted from a
+visitor. Keep the default Wrangler stage inactive until separately approved.
+
+For this profile only, the separately authorized one-time owner proof above
+uses authorization `independent-once` plus numeric `attempts:20`. A single
+fixed question can use up to 20 distinct entries in SDK order, stopping at the
+first complete result or refusal. The shared object binds the grant to the
+SHA-256 of the encrypted vault, not a key. Only a successful exact bio result
+unlocks eligibility for that ciphertext. This does not enable the public API.
+Removing the temporary grant, restoring the inert release, and reviewing the
+test remain mandatory. Never reset the one-time counter. A new vault requires
+new review, and never inherits this activation.
+
+Under separate pilot approval only, set `ASK_INCEPTION_POOL=independent-v1`
+and `ASK_POOL_ATTEMPTS` to a decimal integer 2–20. Leave the single-slot
+selector empty. All the public timing, rate and budget gates still apply.
+The SDK tries at most that many eligible accounts, sequentially in a single
+non-streaming completion, with one global call reservation per attempt and a
+single 8.5s deadline. The rejected prefix stays out of future requests.
+Terminal billing failure closes this pool; never ask visitors to retry a
+known dead route. No fallback is attempted after partial output.
+
+The worker-only build in `scripts/build-cited-sdk.mjs` checks the pinned
+KeyKing 3.1.1 router hash before adding the budget admission callback and
+narrow retry policy. It edits no installed package, global fetch or endpoint.
+See [Inception error codes](https://docs.inceptionlabs.ai/resources/error-codes):
+402 can also mean quota exhaustion. Only unambiguous inactive billing/payment
+responses in the explicitly authorized independent pool can advance. Service,
+organization, project and quota denials, unknown body formats, Retry-After,
+429, auth failures and timeouts stop. No error body leaves the Worker.

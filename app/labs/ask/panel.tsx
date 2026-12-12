@@ -103,7 +103,7 @@ export function AskMalay() {
         </>}
       </div>}
       {state === "ready" && <>
-      <p id="ask-mode" className={styles.privacy}>Send shares your question, public facts and prior source IDs with {providers}. Providers may retain them. Don’t include private details.</p>
+      <p id="ask-mode" className={styles.privacy}>Send shares your question, public facts and prior source IDs with {providers}. {providers === "Inception" && "If billing fails, KeyKing may retry through a separately authorized Inception account. "}Providers may retain them. Don’t include private details.</p>
       <form onSubmit={submit} className={styles.form} aria-busy={running}>
         <label htmlFor="malay-question" className="sr-only">Ask about Malay or his projects</label>
         <input ref={field} id="malay-question" type="text" value={question} maxLength={maxQuestion} readOnly={running}
@@ -146,9 +146,10 @@ export function AskMalay() {
                 <div className={styles.traceTitle}><strong>KeyKing SDK · Live</strong>
                   {answer.ms !== undefined && <span>{answer.ms} ms</span>}
                 </div>
-                <ol aria-label="SDK routing attempts">
+                {answer.attempts.length > 3 && <p>{answer.attempts.length} attempts · {answer.attempts.at(-1)?.ok ? "Fallback served" : "Not served"}</p>}
+                <ol aria-label="SDK routing attempts" style={answer.attempts.length > 3 ? {maxHeight:"14rem", overflowY:"auto"}:undefined}>
                   {answer.attempts.map((a,index) => <li key={index} data-ok={a.ok}>
-                    <span aria-hidden="true" className={styles.number}>0{index + 1}</span>
+                    <span aria-hidden="true" className={styles.number}>{String(index + 1).padStart(2,"0")}</span>
                     <span className={styles.provider}><strong>{a.provider}</strong> <span className={styles.model}>{a.model}</span></span>
                     <span className={a.ok ? styles.served : styles.failed}>{a.ok ? (answer.fallback ? "Fallback served" : "Served") : [a.status, a.reason === "ratelimit" ? "Rate limit" : a.reason || "Failed"].filter(Boolean).join(" · ")}</span>
                   </li>)}

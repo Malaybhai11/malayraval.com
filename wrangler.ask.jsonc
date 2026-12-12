@@ -26,6 +26,8 @@
   "vars": {
     "ASK_ROUTE_POLICY": "cited-v2",
     "ASK_FUNDED_INCEPTION_SLOT": "",
+    "ASK_INCEPTION_POOL": "",
+    "ASK_POOL_ATTEMPTS": "",
     "ASK_ENABLED": "no",
     "ASK_LIMITED_PILOT": "",
     "ASK_PROVIDER_SPEND_CAP_CONFIRMED": "no",

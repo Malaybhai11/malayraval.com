@@ -10,17 +10,31 @@ const google = "https://generativelanguage.googleapis.com/v1beta/openai/chat/com
 const inception = "https://api.inceptionlabs.ai/v1/chat/completions";
 const model = "openai/gpt-oss-20b";
 
-export async function fixture({overrides={}, shape="normal", edgeLimit=100, owner=false, password=randomBytes(24).toString("hex")}={}) {
+export async function fixture({overrides={}, poolSize=0, combined=false, failCount=0, poolFailure, repeat=false, shape="normal", edgeLimit=100, owner=false, password=randomBytes(24).toString("hex")}={}) {
   const salt = randomBytes(32), iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm",pbkdf2Sync(password,salt,100000,32,"sha256"),iv);
   const token = "mock-only.token-without-provider-prefix";
   const entries = [{provider:"OpenAI", key:"unused-mock-only"}];
-  if (!owner || !["missing","invalid"].includes(shape)) entries.push({provider:"Inception",key:shape==="same" ? "aa-blocked-mock-only" : "blocked-mock-only"},{provider:"Inception",key:"approved-mock-only"});
+  const mockPool=Array.from({length:poolSize},(_,i)=>"mock-only-pool-"+String(i).padStart(2,"0"));
+  for (const key of mockPool.slice().reverse()) entries.push({provider:"Inception",key});
+  if (repeat) entries.push({provider:"Inception",key:mockPool[0]});
+  if (!poolSize && (!owner || !["missing","invalid"].includes(shape))) entries.push({provider:"Inception",key:shape==="same" ? "aa-blocked-mock-only" : "blocked-mock-only"},{provider:"Inception",key:"approved-mock-only"});
   if (!owner && !["missing","gemini"].includes(shape)) entries.push({provider:"Groq",key:shape==="invalid" ? "space in bearer" : token});
   if (shape==="duplicate") entries.push({provider:"GROQ",key:"ambiguous-mock-only"});
   if (shape==="both" || shape==="gemini") entries.push({provider:"Gemini",key:"google-mock-only"});
   const vault = "KK_VAULT_" + Buffer.concat([salt,iv,cipher.update(JSON.stringify(entries)),cipher.final(),cipher.getAuthTag()]).toString("base64");
-  const bundle = await build({entryPoints:[owner ? "worker/owner.ts" : "worker/ask.ts"],bundle:true,platform:"browser",format:"esm",target:"es2022",write:false});
+  // Test-only dual entrypoint shares one SQLite object between owner and
+  // public simulations. No production entrypoint includes this wrapper.
+  const entry=combined ? {stdin:{resolveDir:process.cwd(),contents:`
+    import owner from "./worker/owner.ts";
+    import ask from "./worker/ask.ts";
+    export {AskBudget} from "./worker/budget.ts";
+    export default {fetch(req,env){
+      const probe=req.headers.get("x-ask-mode")==="owner-probe-v1";
+      return probe ? owner.fetch(req,env) : ask.fetch(req,env);
+    }};
+  `}} : {entryPoints:[owner ? "worker/owner.ts" : "worker/ask.ts"]};
+  const bundle = await build({...entry,bundle:true,platform:"browser",format:"esm",target:"es2022",write:false});
   const calls = [];
   const engine = new Miniflare(convertV4MiniflareOptions({
     modules:true, script:bundle.outputFiles[0].text, compatibilityDate:"2026-12-01", cf:false,
@@ -41,15 +55,22 @@ export async function fixture({overrides={}, shape="normal", edgeLimit=100, owne
       }
       const data=await req.json();
       const expected=req.url===endpoint ? token : req.url===google ? "google-mock-only" : "approved-mock-only";
-      const validAuth=req.headers.get("authorization")==="Bearer "+expected;
+      const position=mockPool.findIndex(k=>req.headers.get("authorization")==="Bearer "+k);
+      const validAuth=poolSize ? position>=0 && req.url===inception : req.headers.get("authorization")==="Bearer "+expected;
       const schema=data.response_format?.json_schema;
       const q=data.messages.at(-1).content;
-      calls.push({model:data.model, validAuth, validBody:data.max_tokens===96 &&
+      calls.push({...(poolSize?{position}:{}),model:data.model, validAuth, validBody:data.max_tokens===96 &&
         data.reasoning_effort===(req.url===inception ? "instant" : "low") && !("max_completion_tokens" in data) && data.stream===false &&
         !data.tools && data.model===(req.url===endpoint ? model : req.url===google ? "gemini-3.1-flash-lite" : "mercury-3") && data.response_format?.type==="json_schema" &&
         schema?.strict===true && schema.schema.properties.ids.items.enum.includes("bio") &&
         data.messages.length===2 && data.messages[0].role==="system" && data.messages[1].role==="user" &&
-        (!owner || q==="Who is Malay?") && Buffer.byteLength(JSON.stringify(data)) <= 4096});
+        (combined || !owner || q==="Who is Malay?") && Buffer.byteLength(JSON.stringify(data)) <= 4096});
+      if(poolSize && position<(typeof failCount==="function"?failCount(q):failCount)) {
+        if(poolFailure==="partial")return Response.json({choices:[{message:{content:'{"ids":["bio"]}'},finish_reason:"length"}]});
+        if(poolFailure==="slow") await new Promise(resolve=>setTimeout(resolve,4200));
+        return Response.json(poolFailure?.body??{error:{message:"Account is inactive",type:"billing_error",code:"account_inactive"}},
+          {status:poolFailure?.status??402,headers:poolFailure?.headers??{}});
+      }
       if(q==="Payment needed" || shape==="declined") return Response.json({error:{message:"private upstream failure"}},{status:402});
       if(q==="Failure" || (req.url===endpoint && q==="What happens on a rate limit?")) {
         return Response.json({error:{message:"private upstream failure"}},{status:q==="Failure"?503:429});

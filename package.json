@@ -10,8 +10,10 @@
     "deploy:check": "wrangler deploy --dry-run",
     "deploy": "wrangler deploy",
     "deploy:production": "node scripts/stamp-release.mjs && wrangler deploy",
-    "predev": "node scripts/build-ask.mjs",
-    "prebuild": "node scripts/build-ask.mjs",
+    "predev": "node scripts/build-cited-sdk.mjs && node scripts/build-ask.mjs",
+    "prebuild": "node scripts/build-cited-sdk.mjs && node scripts/build-ask.mjs",
+    "preask:test": "node scripts/build-cited-sdk.mjs",
+    "preask:check": "node scripts/build-cited-sdk.mjs",
     "ask:test": "node --test scripts/ask-live.test.mjs",
     "ask:check": "wrangler deploy --dry-run --config wrangler.ask.jsonc"
   },
