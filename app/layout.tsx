@@ -19,7 +19,11 @@ export const metadata: Metadata = {
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en"><body id="top">
+    <html lang="en">
+    <head>
+      <link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+    </head>
+    <body id="top">
       <a className="skip" href="#content">Skip to content</a>
       <header className="site-header wrap">
         <Link className="brand" href="/" aria-label="Malay Raval home">

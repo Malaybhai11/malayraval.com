@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { email, github, linkedin } from "./data";
 import { jsonLd, profilePage } from "./profile";
@@ -7,32 +6,27 @@ import { notes } from "./notes/data";
 import { Work } from "./work";
 import { LinkPreview } from "./link-preview";
 import { FailoverDemo } from "./labs/demos";
-import { Signature } from "./signature";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
-
 
 export default function Home() {
   return (
     <main id="content" className="wrap home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(profilePage("/")) }} />
       <section className="intro-section" aria-labelledby="name">
-        <p className="identity-meta">Software developer <span aria-hidden="true">/</span> Jamnagar, India</p>
-        <div className="seated-stage">
-          <h1 id="name" className="seated-name">Malay Raval</h1>
-          <span className="letter-contact" aria-hidden="true" />
-          <Image className="seated-person" src="/malay-seated.webp"
-            alt="An editorial portrait of Malay Raval in a white shirt and navy blazer, seated on his name"
-            width={820} height={1230} sizes="(max-width: 600px) 144px, 235px" preload />
-          <div className="seated-signature" aria-hidden="true"><Signature /></div>
+        <div className="identity">
+          <p className="identity-meta">Software developer <span aria-hidden="true">/</span> Jamnagar, India</p>
+          <h1 id="name">Malay Raval</h1>
         </div>
-        <div className="bio">
-          <p>At <LinkPreview href="https://ledgion.in/" slug="ledgion-hrms">Ledgion</LinkPreview>, I build tools for people who need to explain a payslip, trace a missed punch or find a school fee receipt.</p>
-          <p>I also work on <LinkPreview href="/projects/keyking/" slug="keyking">KeyKing</LinkPreview> to route AI requests and <LinkPreview href="/projects/marshell/" slug="marshell">Marshell</LinkPreview> to keep my coding agents in one place.</p>
-        </div>
+        <p className="manifesto">I like software that <em>shows its work.</em></p>
+        <p className="bio">
+          I build <LinkPreview href="https://ledgion.in/" slug="ledgion-hrms">Ledgion</LinkPreview> to help HR teams explain a payslip down to the original punch.{" "}
+          <LinkPreview href="/projects/keyking/" slug="keyking">KeyKing</LinkPreview> tells me which AI provider answered.{" "}
+          <LinkPreview href="/projects/marshell/" slug="marshell">Marshell</LinkPreview> lets me watch my coding agents work side by side.
+        </p>
         <div className="social-links">
           <Link href="/about/">About me <span aria-hidden="true">→</span></Link>
-          <Link href="/now/">What I’m working on <span aria-hidden="true">→</span></Link>
+          <Link href="/now/"><span className="now-long">What I’m working on</span><span className="now-short">Now</span> <span aria-hidden="true">→</span></Link>
           <a href={github}>GitHub <span aria-hidden="true">↗</span></a>
           <a href={linkedin}>LinkedIn <span aria-hidden="true">↗</span></a>
         </div>

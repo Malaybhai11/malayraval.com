@@ -1,10 +1,16 @@
 import "./check-profile.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 const content = (file) => readFileSync("out/" + file, "utf8");
 const home = content("index.html");
 assert.match(home, /<h1[^>]*>Malay Raval<\/h1>/);
 assert.match(home, /explain a payslip/);
+assert.match(home, /shows its work/);
+assert.ok(home.includes("/fonts/nunito-sans-latin.woff2"));
+const nunito = readFileSync("out/fonts/nunito-sans-latin.woff2");
+assert.equal(nunito.subarray(0, 4).toString(), "wOF2");
+assert.ok(nunito.byteLength < 60_000);
+assert.match(content("fonts/nunito-sans-OFL.txt"), /SIL Open Font License/);
 assert.match(home, /Jamnagar, India/);
 const profile = JSON.parse(home.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1]);
 assert.equal(profile["@type"], "ProfilePage");
@@ -13,13 +19,13 @@ assert.equal(profile.mainEntity.url, "https://malayraval.com/");
 assert.equal(profile.mainEntity.sameAs.length, 2);
 assert.match(home, /href="#featured-lab"/);
 assert.match(home, /id="featured-lab"/);
-assert.match(home, /class="seated-stage"/);
-assert.match(home, /src="\/malay-seated.webp"/);
+assert.doesNotMatch(home, /class="studio"|letter-contact/);
+assert.equal(profile.mainEntity.image, undefined);
+for (const file of ["malay-seated.webp", "malay-standing.webp", "malay-raval.webp"]) {
+  assert.ok(!existsSync("out/" + file), "Unexpected personal photo: " + file);
+}
 assert.match(home, /KeyKing Desktop Priority Routing screen/);
 assert.doesNotMatch(home, /class="mini-trace"/);
-const seated = readFileSync("out/malay-seated.webp");
-assert.equal(seated.subarray(8, 12).toString(), "WEBP");
-assert.ok(seated.byteLength < 160_000, "Portrait must remain lightweight");
 for (const [slug, id, note] of [
   ["keyking", "keyking", "keyking-provider-failover"],
   ["ledgion-hrms", "attendance", "from-attendance-to-payroll"],
@@ -29,7 +35,6 @@ for (const [slug, id, note] of [
   assert.ok(content("projects/" + slug + "/index.html").includes('href="/labs/#' + id + '"'));
   assert.ok(content("labs/index.html").includes('id="' + id + '"'));
 }
-assert.ok(readFileSync("out/malay-raval.webp").subarray(8, 12).equals(Buffer.from("WEBP")));
 assert.match(home, /malay@ledgion\.in/);
 assert.match(home, /https:\/\/malayraval\.com\/social\.png/);
 const slugs = ["keyking", "marshell", "ledgion-hrms", "ledgion-campus", "synapse"];

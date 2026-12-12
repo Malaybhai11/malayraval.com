@@ -39,6 +39,7 @@ for (const path of [
 for (const url of urls) {
   const path = new URL(url).pathname;
   const page = html(path);
+  assert.doesNotMatch(page, /malay-(?:raval|standing|seated)\.webp/, "Personal image reference on " + path);
   assert.ok(page.includes('rel="canonical" href="' + url + '"'), "Missing canonical: " + path);
   assert.match(page, /<footer\b[^>]*>.*?href="\/about\/".*?<\/footer>/s);
   if (/^\/notes\/[^/]+\/$/.test(path)) {

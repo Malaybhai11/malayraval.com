@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { github, linkedin } from "../data";
 import { jsonLd, profilePage } from "../profile";
-import styles from "./about.module.css";
 
 const title = "About Malay Raval · Software developer in Jamnagar, India";
 const description = "I’m Malay Raval, a software developer from Jamnagar, India. I build software at Ledgion and work on the open-source developer tools KeyKing and Marshell.";
@@ -19,7 +17,7 @@ export const metadata: Metadata = {
     url: "/about/",
     firstName: "Malay",
     lastName: "Raval",
-    images: [{ url: "/malay-raval.webp", alt: "Malay Raval" }],
+    images: [{ url: "/social.png", width: 1200, height: 630, alt: "Malay Raval · Developer tools and business software" }],
   },
 };
 
@@ -28,13 +26,10 @@ export default function AboutPage() {
     <main id="content" className="detail wrap">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(profilePage("/about/")) }} />
       <Link className="text-link breadcrumb" href="/">← Home</Link>
-      <header className={"detail-header " + styles.identity}>
-        <div>
-          <p className="eyebrow">About</p>
-          <h1>Malay Raval</h1>
-          <p className="intro">I’m a software developer from Jamnagar, India. I build business software at <a className="text-link" href="https://ledgion.in/">Ledgion</a> and work on open-source tools for developers.</p>
-        </div>
-        <Image src="/malay-raval.webp" alt="Malay Raval" width={112} height={112} loading="eager" />
+      <header className="detail-header">
+        <p className="eyebrow">About</p>
+        <h1>Malay Raval</h1>
+        <p className="intro">I’m a software developer from Jamnagar, India. I build business software at <a className="text-link" href="https://ledgion.in/">Ledgion</a> and work on open-source tools for developers.</p>
       </header>
       <div className="note-prose">
         <section>

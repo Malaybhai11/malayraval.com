@@ -7,7 +7,6 @@ export const person = {
   name: "Malay Raval",
   jobTitle: "Software developer",
   url: origin + "/",
-  image: origin + "/malay-raval.webp",
   homeLocation: { "@type": "Place", name: "Jamnagar, India" },
   affiliation: { "@type": "Organization", name: "Ledgion", url: "https://ledgion.in/" },
   sameAs: [github, linkedin],
