@@ -34,6 +34,12 @@ async function askLive(question: string, signal: AbortSignal): Promise<Answer> {
   return response.json();
 }
 
+function Arrow({ diagonal = false }: { diagonal?: boolean }) {
+  return <svg className={styles.arrow} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+    <path d={diagonal ? "M3.5 12.5l9-9m-8 0h8v8" : "M1.5 8h13m-5-5 5 5-5 5"} stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
+}
+
 export function AskMalay() {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -91,9 +97,12 @@ export function AskMalay() {
     <section id="ask-malay" className={"lab-section " + styles.panel} aria-labelledby="ask-heading">
       <div className={styles.title}>
         <h2 id="ask-heading">Ask Malay</h2>
-        <Link href="/projects/keyking/">Powered by KeyKing SDK ↗</Link>
+        <Link href="/projects/keyking/" className={styles.powered}>
+          <img src="/project-logos/keyking.webp" alt="" width="22" height="19" />
+          Powered by KeyKing SDK <Arrow diagonal />
+        </Link>
       </div>
-      <p id="ask-mode" className={styles.mode}>{live
+      <p id="ask-mode" key={live ? "live" : "local"} className={styles.mode}>{live
         ? "Live AI · OpenAI and, if needed, Groq select sources. Answers quote reviewed public facts. Don’t include private information."
         : "SDK runs locally · Simulated providers. Your question stays in this browser. Answers use keyword matches from Malay’s public pages, not live AI."}</p>
       {available && (
@@ -105,13 +114,21 @@ export function AskMalay() {
       )}
       <form onSubmit={submit} className={styles.form} aria-busy={running}>
         <label htmlFor="malay-question" className="sr-only">Ask about Malay or his projects</label>
-        <input id="malay-question" type="text" value={question} maxLength={maxQuestion} disabled={running}
-          aria-describedby="ask-mode" placeholder="Ask about Malay or a project…" autoComplete="off" spellCheck={false}
+        <input id="malay-question" type="text" value={question} maxLength={maxQuestion} readOnly={running}
+          aria-describedby="ask-mode" placeholder="Ask about my work…" autoComplete="off" spellCheck={false}
           onChange={event => { setQuestion(event.target.value); setAnswer(null); setError(""); }} />
-        <button type="submit" disabled={running}>{running ? "Routing…" : live ? "Ask AI →" : "Ask →"}</button>
+        <button type="submit" aria-disabled={running} aria-label={running ? "Routing…" : live ? "Ask AI →" : "Ask →"}>
+          {running
+            ? <><span className={styles.spinner} aria-hidden="true" />Routing…</>
+            : <>{live ? "Ask AI" : "Ask"} <Arrow /></>}
+        </button>
       </form>
       <div className={styles.samples} aria-label="Example questions">
-        {prompts.map(prompt => <button type="button" key={prompt} disabled={running} onClick={() => void run(prompt)}>{prompt}</button>)}
+        {prompts.map(prompt => (
+          <button type="button" key={prompt} aria-disabled={running}
+            data-active={question === prompt && (running || answer !== null) ? "" : undefined}
+            onClick={() => void run(prompt)}>{prompt}</button>
+        ))}
       </div>
       <div role="status" aria-live="polite" aria-atomic="true">
         {running && <span className="sr-only">Routing request through KeyKing.</span>}
@@ -121,7 +138,7 @@ export function AskMalay() {
             {answer.ids.map(id => {
               const fact = facts.find(item => item.id === id);
               return fact && <div key={id} className={styles.fact}>
-                <p>{fact.text}</p><Link href={fact.href}>Source: {fact.label} →</Link>
+                <p>{fact.text}</p><Link href={fact.href}>Source: {fact.label} <Arrow /></Link>
               </div>;
             })}
             {!answer.ids.length && <p className={styles.message}>{answer.outcome === "unknown"
@@ -133,9 +150,9 @@ export function AskMalay() {
                   {answer.ms !== undefined && <span>{answer.ms} ms{!live && " local"}</span>}
                 </div>
                 <ol aria-label="SDK routing attempts">
-                  {answer.attempts.map((a,index) => <li key={index}>
-                    <span className={styles.number}>0{index + 1}</span>
-                    <span><strong>{a.provider}</strong> <span className={styles.model}>{a.model}</span></span>
+                  {answer.attempts.map((a,index) => <li key={index} data-ok={a.ok}>
+                    <span aria-hidden="true" className={styles.number}>0{index + 1}</span>
+                    <span className={styles.provider}><strong>{a.provider}</strong> <span className={styles.model}>{a.model}</span></span>
                     <span className={a.ok ? styles.served : styles.failed}>{a.ok ? (answer.fallback ? "Fallback served" : "Served") : [a.status, a.reason === "ratelimit" ? "Rate limit" : a.reason || "Failed"].filter(Boolean).join(" · ")}</span>
                   </li>)}
                 </ol>
