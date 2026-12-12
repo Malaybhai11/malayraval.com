@@ -35,3 +35,6 @@
   .receipt li { gap: .44rem; }
   .served, .failed { font-size: .74rem; }
 }
+
+.optIn { display: flex; gap: .65rem; align-items: center; min-height: 44px; margin-bottom: .75rem; cursor: pointer; font-size: .88rem; line-height: 1.45; }
+.optIn input { flex: none; width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }

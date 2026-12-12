@@ -27,4 +27,6 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
+      - run: npm run ask:test
+      - run: npm run ask:check
       - run: npm run deploy:check

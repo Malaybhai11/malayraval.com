@@ -18,5 +18,16 @@
     {"name":"ASK_PER_VISITOR","namespace_id":"842301","simple":{"limit":3,"period":60}},
     {"name":"ASK_PER_LOCATION","namespace_id":"842302","simple":{"limit":15,"period":60}}
   ],
-  "vars": {"ASK_ENABLED":"no","ASK_PROVIDER_SPEND_CAP_CONFIRMED":"no"}
+  "durable_objects": {
+    "bindings": [{"name":"ASK_GLOBAL_BUDGET","class_name":"AskBudget"}]
+  },
+  "migrations": [{"tag":"ask-budget-v1","new_sqlite_classes":["AskBudget"]}],
+  "observability": {"enabled": false},
+  "vars": {
+    "ASK_OPENAI_MODEL": "gpt-6-luna",
+    "ASK_GROQ_MODEL": "openai/gpt-oss-20b",
+    "ASK_ENABLED": "no",
+    "ASK_PROVIDER_SPEND_CAP_CONFIRMED": "no",
+    "ASK_APPROVED_UNTIL": ""
+  }
 }

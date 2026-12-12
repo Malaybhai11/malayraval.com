@@ -38,18 +38,19 @@ test("optional inference path fails closed without opt-in or rate gates and reje
     writeFileSync(file,entry.outputFiles[0].contents);
     const {default:handler}=await import(pathToFileURL(file));
     const root="https://malayraval.com";
-    const req=(body,origin=root)=>new Request(root+"/api/ask-malay",{method:"POST",headers:{origin,"content-type":"application/json","cf-connecting-ip":"192.0.2.1"},body:JSON.stringify(body)});
+    const req=(body,origin=root)=>new Request(root+"/api/ask-malay",{method:"POST",headers:{origin,"x-ask-mode":"live-v1","content-type":"application/json","cf-connecting-ip":"192.0.2.1"},body:JSON.stringify(body)});
     const question={question:"Who is Malay?"};
     assert.equal((await handler.fetch(req(question),{})).status,503);
     const pass={limit:async()=>({success:true})};
-    const env={ASK_ENABLED:"yes",ASK_PROVIDER_SPEND_CAP_CONFIRMED:"yes",ASK_OPENAI_MODEL:"test-a",ASK_GROQ_MODEL:"test-b",ASK_VAULT:"invalid",ASK_PASSWORD:"sentinel",ASK_PER_VISITOR:pass,ASK_PER_LOCATION:pass};
+    const env={ASK_ENABLED:"yes",ASK_PROVIDER_SPEND_CAP_CONFIRMED:"yes",ASK_OPENAI_MODEL:"gpt-6-luna",ASK_GROQ_MODEL:"openai/gpt-oss-20b",ASK_VAULT:"invalid",ASK_PASSWORD:"sentinel-test-fixture-credential",ASK_APPROVED_UNTIL:new Date(Date.now()+3600000).toISOString().split(".")[0]+"Z",ASK_GLOBAL_BUDGET:{},ASK_PER_VISITOR:pass,ASK_PER_LOCATION:pass};
     assert.equal((await handler.fetch(req(question,"https://example.org"),env)).status,403);
     assert.equal((await handler.fetch(req({...question,model:"override"}),env)).status,400);
     assert.equal((await handler.fetch(req({question:"z".repeat(2000)}),env)).status,400);
     assert.equal((await handler.fetch(req(question),{...env,ASK_PER_LOCATION:undefined})).status,503);
     assert.equal((await handler.fetch(req(question),{...env,ASK_PER_VISITOR:{limit:async()=>({success:false})}})).status,429);
-    const failure=await (await handler.fetch(req(question),env)).json();
-    assert.equal(failure.outcome,"failed");
+    const invalid=await handler.fetch(req(question),env);
+    assert.equal(invalid.status,503);
+    const failure=await invalid.json();
     assert.doesNotMatch(JSON.stringify(failure),/sentinel|invalid|192\.0\.2|Who is Malay/);
   } finally {rmSync(dir,{force:true,recursive:true})}
 });

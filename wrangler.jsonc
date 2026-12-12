@@ -2,11 +2,15 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "malayraval-portfolio",
   "compatibility_date": "2026-12-11",
+  "main": "worker/stage.ts",
+  "observability": { "enabled": false },
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "malayraval.com", "custom_domain": true }],
   "assets": {
     "directory": "./out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/ask-malay"],
     "html_handling": "force-trailing-slash",
     "not_found_handling": "404-page"
   }

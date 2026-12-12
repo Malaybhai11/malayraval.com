@@ -12,6 +12,7 @@
     "deploy:production": "node scripts/stamp-release.mjs && wrangler deploy",
     "predev": "node scripts/build-ask.mjs",
     "prebuild": "node scripts/build-ask.mjs",
+    "ask:test": "node --test scripts/ask-live.test.mjs",
     "ask:check": "wrangler deploy --dry-run --config wrangler.ask.jsonc"
   },
   "engines": {
@@ -29,6 +30,7 @@
     "@types/react-dom": "^19.0.0",
     "typescript": "^5.9.3",
     "wrangler": "4.173.1",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261208.1"
   }
 }

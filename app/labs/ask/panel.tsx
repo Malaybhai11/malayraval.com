@@ -7,7 +7,7 @@ import type { Answer } from "./lookup";
 import styles from "./panel.module.css";
 
 const prompts = ["How does KeyKing handle a rate limit?", "Who is Malay?", "Why build Ledgion?", "What is Marshell?"];
-const live = process.env.NEXT_PUBLIC_ASK_LIVE === "1";
+const discover = process.env.NEXT_PUBLIC_ASK_LIVE === "1";
 
 function preview(question: string, signal: AbortSignal): Promise<Answer> {
   return new Promise((resolve, reject) => {
@@ -27,7 +27,7 @@ function preview(question: string, signal: AbortSignal): Promise<Answer> {
 
 async function askLive(question: string, signal: AbortSignal): Promise<Answer> {
   const response = await fetch("/api/ask-malay", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST", headers: { "Content-Type": "application/json", "X-Ask-Mode": "live-v1" },
     body: JSON.stringify({ question }), redirect: "error", credentials: "omit", signal,
   });
   if (!response.ok) throw new Error(response.status === 429 ? "limit" : "unavailable");
@@ -39,6 +39,23 @@ export function AskMalay() {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
+  // Detection must never change how a typed question is sent. Even if the
+  // backend is ready, the visitor explicitly chooses before any transmission.
+  const [available, setAvailable] = useState(false);
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    if (!discover) return;
+    const control = new AbortController();
+    const timer = setTimeout(() => control.abort(), 4000);
+    fetch("/api/ask-malay", {
+      headers: {"X-Ask-Mode": "live-v1"}, credentials: "omit", cache: "no-store",
+      signal: control.signal, redirect: "error",
+    }).then(async r => {
+      if (r.ok && r.headers.get("content-type")?.startsWith("application/json")
+        && (await r.json()).ready === true && !control.signal.aborted) setAvailable(true);
+    }).catch(() => {}).finally(() => clearTimeout(timer));
+    return () => { clearTimeout(timer); control.abort(); };
+  }, []);
   const task = useRef<AbortController | null>(null);
   useEffect(() => () => { const active = task.current; task.current = null; active?.abort(); }, []);
 
@@ -60,7 +77,7 @@ export function AskMalay() {
       if (task.current === control) setAnswer(result);
     } catch (e) {
       if (task.current === control) setError(e instanceof Error && e.message === "limit"
-        ? "Too many requests. Wait a minute and try again."
+        ? "The live request limit was reached. Try the local demo instead."
         : "The request couldn’t finish. Try again or open the About page.");
     } finally {
       clearTimeout(timer);
@@ -77,14 +94,21 @@ export function AskMalay() {
         <Link href="/projects/keyking/">Powered by KeyKing SDK ↗</Link>
       </div>
       <p id="ask-mode" className={styles.mode}>{live
-        ? "Live routing · Your question goes to OpenAI and possibly Groq. Don’t include personal or confidential information."
+        ? "Live AI · OpenAI and, if needed, Groq select sources. Answers quote reviewed public facts. Don’t include private information."
         : "SDK runs locally · Simulated providers. Your question stays in this browser. Answers use keyword matches from Malay’s public pages, not live AI."}</p>
+      {available && (
+        <label className={styles.optIn}>
+          <input type="checkbox" checked={live} disabled={running}
+            onChange={event => { setLive(event.target.checked); setAnswer(null); setError(""); }} />
+          <span>Use live AI. Send my question to OpenAI and, if needed, Groq. Providers may retain it.</span>
+        </label>
+      )}
       <form onSubmit={submit} className={styles.form} aria-busy={running}>
         <label htmlFor="malay-question" className="sr-only">Ask about Malay or his projects</label>
         <input id="malay-question" type="text" value={question} maxLength={maxQuestion} disabled={running}
           aria-describedby="ask-mode" placeholder="Ask about Malay or a project…" autoComplete="off" spellCheck={false}
           onChange={event => { setQuestion(event.target.value); setAnswer(null); setError(""); }} />
-        <button type="submit" disabled={running}>{running ? "Routing…" : "Ask →"}</button>
+        <button type="submit" disabled={running}>{running ? "Routing…" : live ? "Ask AI →" : "Ask →"}</button>
       </form>
       <div className={styles.samples} aria-label="Example questions">
         {prompts.map(prompt => <button type="button" key={prompt} disabled={running} onClick={() => void run(prompt)}>{prompt}</button>)}
