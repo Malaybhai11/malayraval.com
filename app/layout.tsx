@@ -36,7 +36,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
       {children}
       <footer className="site-footer wrap">
         <Signature />
-        <div><a href={github + "?tab=repositories"}>GitHub repos <span aria-hidden="true">↗</span></a><a href={linkedin}>LinkedIn <span aria-hidden="true">↗</span></a></div>
+        <div><Link href="/about/">About</Link><a href={github + "?tab=repositories"}>GitHub repos <span aria-hidden="true">↗</span></a><a href={linkedin}>LinkedIn <span aria-hidden="true">↗</span></a></div>
         <a href="#top" className="to-top" aria-label="Back to top">↑</a>
       </footer>
     </body></html>

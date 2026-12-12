@@ -5,6 +5,7 @@ export const dynamic = "force-static";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: origin + "/" },
+    { url: origin + "/about/" },
     ...projects.map(({ slug }) => ({ url: origin + "/projects/" + slug + "/" })),
     { url: origin + "/labs/" },
     { url: origin + "/now/" },

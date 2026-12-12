@@ -92,6 +92,10 @@ ul { list-style: none; margin: 0; padding: 0; }
 .site-footer div { display: flex; gap: .9rem; }
 .site-footer a { display: inline-flex; align-items: center; min-height: 44px; gap: .2rem; }
 .site-footer .to-top { justify-content: center; min-width: 36px; }
+@media (max-width: 440px) {
+  .site-footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .site-footer .signature { grid-column: 1 / -1; }
+}
 .detail { min-height: 55vh; padding: 2rem 0 3.65rem; }
 .breadcrumb { display: inline-flex; align-items: center; min-height: 44px; font-size: .85rem; }
 .detail-header { position: relative; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; padding: 1.15rem 0 1.55rem; }

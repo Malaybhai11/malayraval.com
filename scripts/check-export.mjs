@@ -1,3 +1,4 @@
+import "./check-profile.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const content = (file) => readFileSync("out/" + file, "utf8");

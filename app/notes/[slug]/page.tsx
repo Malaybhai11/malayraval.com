@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { projects } from "../../data";
+import { origin, projects } from "../../data";
+import { jsonLd, person } from "../../profile";
 import { projectScreens, projectScreenPath } from "../../project-screens";
 import { notes } from "../data";
 import styles from "../notes.module.css";
@@ -18,6 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!note) return {};
   return {
     title: note.title,
+    authors: [{ name: person.name, url: "/about/" }],
     description: note.description,
     alternates: { canonical: `/notes/${slug}/` },
     openGraph: {
@@ -36,15 +38,28 @@ export default async function NotePage({ params }: Props) {
   const note = notes.find((item) => item.slug === slug);
   if (!note) notFound();
   const project = projects.find((item) => item.slug === note.project);
+  const article = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    url: origin + "/notes/" + note.slug + "/",
+    headline: note.title,
+    description: note.description,
+    author: person,
+    ...(note.publishedAt ? { datePublished: note.publishedAt } : {}),
+  };
   return (
     <main id="content" className="detail wrap">
       <Link className="text-link breadcrumb" href="/notes/">← All notes</Link>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(article) }} />
       <article>
         <header className="detail-header">
           <p className="eyebrow">{note.format} · {note.topic}</p>
           <h1>{note.title}</h1>
           <p className="intro">{note.description}</p>
-          {note.publishedAt && <time className={styles.date} dateTime={note.publishedAt}>{note.publishedLabel}</time>}
+          <p className={styles.date}>
+            By <Link className="text-link" href="/about/" rel="author">{person.name}</Link>
+            {note.publishedAt && <> · <time dateTime={note.publishedAt}>{note.publishedLabel}</time></>}
+          </p>
         </header>
         {note.includeKeyKingTrace && (
           <figure className={styles.trace}>

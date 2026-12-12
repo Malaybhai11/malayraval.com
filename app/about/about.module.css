@@ -1,0 +1,18 @@
+.identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1.25rem;
+  align-items: center;
+}
+.identity img {
+  width: clamp(72px, 16vw, 112px);
+  height: auto;
+  border-radius: 50%;
+}
+@media (max-width: 520px) {
+  .identity { gap: .5rem; }
+  .identity > div { display: contents; }
+  .identity img { grid-area: 1 / 2 / 3 / 3; }
+  .identity h1 { margin: 0; }
+  .identity p:last-child { grid-column: 1 / -1; }
+}
