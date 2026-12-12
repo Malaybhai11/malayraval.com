@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "malayraval-portfolio",
   "compatibility_date": "2026-12-11",
-  "main": "worker/owner.ts",
+  "main": "worker/stage.ts",
   "durable_objects": {
     "bindings": [{"name":"ASK_GLOBAL_BUDGET","class_name":"AskBudget"}]
   },
