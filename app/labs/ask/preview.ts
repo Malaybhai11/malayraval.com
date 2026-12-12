@@ -1,4 +1,4 @@
-import { lookup } from "./route";
+import { lookup } from "./lookup";
 
 declare const DEMO_VAULT: string;
 declare const DEMO_PASSWORD: string;

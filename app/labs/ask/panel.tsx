@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { facts, maxQuestion, validQuestion } from "./facts";
-import type { Answer } from "./route";
+import type { Answer } from "./lookup";
 import styles from "./panel.module.css";
 
 const prompts = ["How does KeyKing handle a rate limit?", "Who is Malay?", "Why build Ledgion?", "What is Marshell?"];

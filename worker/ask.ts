@@ -1,5 +1,5 @@
 // Optional deployment only. The default static Worker has no inference endpoint.
-import { lookup, type Ladder } from "../app/labs/ask/route";
+import { lookup, type Ladder } from "../app/labs/ask/lookup";
 import { validQuestion } from "../app/labs/ask/facts";
 
 type RateGate = { limit: (input: {key: string}) => Promise<{success: boolean}> };
