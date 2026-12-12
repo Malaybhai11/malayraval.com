@@ -25,43 +25,20 @@ const profile = {
   },
 };
 
-function Portrait() {
-  return (
-    <div className="portrait-stack" aria-hidden="true">
-      <div className="print">
-        <Image src="/malay-raval.webp" alt="" width={192} height={192} loading="eager" />
-        <Signature />
-      </div>
-      <svg className="postmark" viewBox="0 0 195 108" fill="none" stroke="currentColor">
-        <defs>
-          <path id="postmark-top" d="M 11,54 A 43,43 0 0,1 97,54" />
-          <path id="postmark-bottom" d="M 4,54 A 50,50 0 0,0 104,54" />
-        </defs>
-        <circle cx="54" cy="54" r="52" strokeWidth="2" />
-        <circle cx="54" cy="54" r="36" />
-        <text stroke="none" fill="currentColor" textAnchor="middle" fontSize="11" letterSpacing="2.5">
-          <textPath href="#postmark-top" startOffset="50%">JAMNAGAR</textPath>
-          <textPath href="#postmark-bottom" startOffset="50%">INDIA</textPath>
-        </text>
-        <g strokeWidth="2" strokeLinecap="round">
-          <path d="M40 56a14 14 0 0 1 28 0M29 56h50M33 62h42M39 68h30M47 74h14M54 36v-7M43 39l-4-6M65 39l4-6M35 46l-5-3M73 46l5-3" />
-          {[39, 49, 59, 69].map(y => <path key={y} d={"M98 "+y+"c32-16 51 16 94 0"} />)}
-        </g>
-      </svg>
-    </div>
-  );
-}
-
 export default function Home() {
   return (
     <main id="content" className="wrap home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(profile).replace(/</g, "\\u003c") }} />
       <section className="intro-section" aria-labelledby="name">
-        <div className="identity">
-          <p className="identity-meta">Software developer <span aria-hidden="true">/</span> Jamnagar, India</p>
-          <h1 id="name">Malay Raval</h1>
+        <p className="identity-meta">Software developer <span aria-hidden="true">/</span> Jamnagar, India</p>
+        <div className="seated-stage">
+          <h1 id="name" className="seated-name">Malay Raval</h1>
+          <span className="letter-contact" aria-hidden="true" />
+          <Image className="seated-person" src="/malay-seated.webp"
+            alt="An editorial portrait of Malay Raval in a white shirt and navy blazer, seated on his name"
+            width={820} height={1230} sizes="(max-width: 600px) 144px, 235px" preload />
+          <div className="seated-signature" aria-hidden="true"><Signature /></div>
         </div>
-        <Portrait />
         <div className="bio">
           <p>At <LinkPreview href="https://ledgion.in/" slug="ledgion-hrms">Ledgion</LinkPreview>, I build tools for people who need to explain a payslip, trace a missed punch or find a school fee receipt.</p>
           <p>I also work on <LinkPreview href="/projects/keyking/" slug="keyking">KeyKing</LinkPreview> to route AI requests and <LinkPreview href="/projects/marshell/" slug="marshell">Marshell</LinkPreview> to keep my coding agents in one place.</p>

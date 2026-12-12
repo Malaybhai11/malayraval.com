@@ -4,7 +4,6 @@ import { useState, type PointerEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { categories, projects, type Project } from "./data";
-import { routingTrace } from "./labs/model";
 import { ProjectLogo } from "./project-logo";
 import { projectScreens, projectScreenPath } from "./project-screens";
 
@@ -56,23 +55,6 @@ export function Work() {
   );
 }
 
-// Render the same example as Labs, so the preview stays legible and in sync.
-function KeyKingPreview() {
-  return (
-    <div className="mini-trace">
-      <div><strong>KeyKing SDK</strong><span>Mock providers</span></div>
-      <ol aria-label="Example failover trace">
-        {routingTrace("limited").map(step => (
-          <li key={step.code}>
-            <span className={"demo-state-" + step.state}>{step.code}</span>
-            {step.title}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
 function ProjectSpread({ project, featured }: {project: Project; featured: boolean}) {
   const screen = projectScreens[project.slug];
 
@@ -82,10 +64,8 @@ function ProjectSpread({ project, featured }: {project: Project; featured: boole
       <div className={"project-thumb project-thumb-" + project.slug}>
         <div className="project-plane">
           <div className="project-screen-frame">
-            {project.slug === "keyking" ? <KeyKingPreview /> : (
-              <Image src={projectScreenPath(project.slug)} width={screen.width} height={screen.height}
-                alt={screen.alt} loading={featured ? "eager" : "lazy"} />
-            )}
+            <Image src={projectScreenPath(project.slug)} width={screen.width} height={screen.height}
+              alt={screen.alt} loading={featured ? "eager" : "lazy"} />
           </div>
         </div>
       </div>

@@ -2,9 +2,9 @@ import type { Project } from "./data";
 
 export const projectScreens = {
   keyking: {
-    width: 940, height: 370,
-    alt: "KeyKing SDK trace showing a rate-limited OpenAI request falling back to Groq and returning a response.",
-    caption: "Recorded SDK test with mock providers. The model names are historical examples, not a list of available routes.",
+    width: 1440, height: 990,
+    alt: "KeyKing Desktop Priority Routing screen with an ordered list of provider and model rules.",
+    caption: "KeyKing Desktop’s actual Priority Routing interface, captured locally with example rules and no API keys.",
   },
   marshell: {
     width: 1232, height: 694,

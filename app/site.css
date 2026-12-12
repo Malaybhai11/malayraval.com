@@ -523,3 +523,85 @@ ul { list-style: none; margin: 0; padding: 0; }
 .mini-trace ol { list-style: none; display: grid; gap: 1.25cqw; padding: 0; margin: 2.4cqw 0 0; }
 .mini-trace li { display: flex; align-items: center; gap: 3cqw; }
 .mini-trace li span { min-width: 12cqw; padding: .8cqw; text-align: center; border-radius: 4px; }
+
+/* The name is the seat: live type below the figure, with only the legs in front. */
+.home .intro-section {
+  display: block;
+  padding: clamp(1.7rem, 4vw, 3.2rem) 0 clamp(2rem, 4vw, 3.75rem);
+}
+.home .intro-section > .identity-meta {
+  max-width: none;
+  text-align: center;
+  font-size: clamp(.65rem, 1.25vw, .78rem);
+}
+.home .intro-section > .identity-meta span { display: inline; visibility: visible; }
+.seated-stage {
+  --figure: clamp(174px, 36vw, 314px);
+  --letter: clamp(2.25rem, 12.5vw, 8.125rem);
+  --seat: 62%;
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(var(--figure) * .54);
+  padding-bottom: max(.35rem, calc(var(--figure) * .44 - var(--letter) * .82));
+}
+.seated-name {
+  position: relative;
+  z-index: 0;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+  font: 400 var(--letter)/.96 var(--display);
+  letter-spacing: -.065em;
+  color: #18232e;
+  text-shadow: 0 1px #15212d75, 0 2px #14203030;
+}
+.seated-stage .seated-person {
+  position: absolute;
+  top: calc(var(--letter) * .098);
+  left: var(--seat);
+  width: auto;
+  height: var(--figure);
+  max-width: none;
+  z-index: 2;
+  transform: translateX(-50%);
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(2px 3px 2px #16232c22);
+}
+.letter-contact {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  top: calc(var(--figure) * .55 + var(--letter) * .075);
+  left: var(--seat);
+  width: calc(var(--figure) * .27);
+  height: calc(var(--figure) * .029);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  opacity: .6;
+  filter: blur(3px);
+  background: radial-gradient(ellipse, #17222d 0%, #17222d00 73%);
+}
+.seated-signature {
+  position: absolute;
+  width: clamp(76px, 12vw, 128px);
+  right: 5%;
+  bottom: 0;
+  color: var(--accent);
+  transform: rotate(-7deg);
+}
+.seated-signature .signature, .seated-signature svg { display: block; width: 100%; }
+.home .intro-section .bio { margin: .9rem auto 0; max-width: 56ch; text-align: center; }
+.home .intro-section .social-links { justify-content: center; }
+.project-thumb-keyking .project-plane { width: min(87%, 94cqw); }
+.project-thumb-keyking .project-screen-frame img { display: block; }
+@media (max-width: 600px) {
+  .seated-stage { --figure: clamp(140px, 41vw, 208px); --seat: 64%; }
+  .seated-signature { right: 0; bottom: -.2rem; }
+  .home .intro-section { padding-bottom: 1.65rem; }
+  .home .intro-section .bio { text-align: left; }
+  .home .intro-section .social-links { justify-content: start; }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .seated-stage:hover .seated-signature path { animation: sign-name var(--ink-time) ease-out var(--ink-delay) both; }
+}
