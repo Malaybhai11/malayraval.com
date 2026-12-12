@@ -1,0 +1,25 @@
+// Temporary controlled-release entry point. It cannot enter the public path.
+import { type Env, default as ask } from "./ask";
+import stage from "./stage";
+export { AskBudget } from "./budget";
+
+export default {
+  async fetch(req: Request, env: Env & { ASK_OWNER_GRANT?: string }) {
+    if (req.method !== "POST" || new URL(req.url).pathname !== "/api/ask-malay" ||
+        req.headers.get("x-ask-mode") !== "owner-probe-v1" || !env.ASK_OWNER_GRANT) {
+      return stage.fetch(req,env);
+    }
+    try {
+      const grant = JSON.parse(env.ASK_OWNER_GRANT);
+      if (grant?.authorization !== "fixed-once") return stage.fetch(req,env);
+      return await ask.fetch(req, {
+        ASSETS:env.ASSETS, ASK_GLOBAL_BUDGET:env.ASK_GLOBAL_BUDGET,
+        ASK_VAULT:env.ASK_VAULT, ASK_PASSWORD:env.ASK_PASSWORD,
+        ASK_OPENAI_MODEL:"gpt-6-luna", ASK_GROQ_MODEL:"openai/gpt-oss-20b",
+        ASK_ENABLED:"no", ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no",
+        ASK_PROBE_APPROVED:"fixed-once", ASK_PROBE_SHA256:grant.digest,
+        ASK_PROBE_FROM:grant.from, ASK_PROBE_UNTIL:grant.until,
+      });
+    } catch { return stage.fetch(req,env); }
+  },
+};

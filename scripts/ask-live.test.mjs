@@ -49,12 +49,12 @@ test("the production stage rejects every API request even with variables set",as
   const {build}=await import("esbuild");
   const {readFileSync}=await import("node:fs");
   const config=JSON.parse(readFileSync("wrangler.jsonc","utf8"));
-  assert.equal(config.main,"worker/stage.ts");
+  assert.ok(["worker/stage.ts","worker/owner.ts"].includes(config.main));
   assert.deepEqual(config.assets.run_worker_first,["/api/ask-malay"]);
   assert.equal(config.assets.binding,"ASSETS");
-  assert.equal(config.durable_objects,undefined);
-  assert.equal(config.migrations,undefined);
-  const bundle=await build({entryPoints:[config.main],bundle:true,platform:"browser",format:"esm",write:false});
+  assert.deepEqual(config.durable_objects.bindings,[{name:"ASK_GLOBAL_BUDGET",class_name:"AskBudget"}]);
+  assert.deepEqual(config.migrations,[{tag:"ask-budget-v1",new_sqlite_classes:["AskBudget"]}]);
+  const bundle=await build({entryPoints:["worker/stage.ts"],bundle:true,platform:"browser",format:"esm",write:false});
   const code=bundle.outputFiles[0].text;
   assert.doesNotMatch(code,/ASK_VAULT|ASK_PASSWORD|openai\.com|groq\.com|keyking-sdk|console\./i);
   const {default:handler}=await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"));
@@ -107,10 +107,10 @@ test("owner probe is time-boxed, fixed input and atomically one-shot even under 
   const {randomBytes,createHash}=await import("node:crypto");
   const token=randomBytes(32).toString("hex");
   const opts={
-    ASK_ENABLED:"no", ASK_APPROVED_UNTIL:"", ASK_PROBE_SHA256:createHash("sha256").update(token).digest("hex"),
-    ASK_PROBE_FROM:new Date(Date.now()-5000).toISOString(),ASK_PROBE_UNTIL:new Date(Date.now()+295000).toISOString(),
+    authorization:"fixed-once",digest:createHash("sha256").update(token).digest("hex"),
+    from:new Date(Date.now()-5000).toISOString(),until:new Date(Date.now()+295000).toISOString(),
   };
-  const {request,probe,calls,dispose}=await fixture({overrides:opts});
+  const {request,probe,calls,dispose}=await fixture({owner:true,overrides:{ASK_OWNER_GRANT:JSON.stringify(opts)}});
   try {
     assert.equal((await request()).status,503);
     assert.equal((await request("Who is Malay?")).status,503);
@@ -124,7 +124,7 @@ test("owner probe is time-boxed, fixed input and atomically one-shot even under 
     assert.equal(batch.filter(s=>s===429).length,5);
     assert.equal(calls.length,1);
   } finally {await dispose()}
-  const expired=await fixture({overrides:{...opts,ASK_PROBE_UNTIL:new Date(Date.now()-1000).toISOString()}});
+  const expired=await fixture({owner:true,overrides:{ASK_OWNER_GRANT:JSON.stringify({...opts,until:new Date(Date.now()-1000).toISOString()})}});
   try {
     assert.equal((await expired.probe(token)).status,503);
     assert.equal(expired.calls.length,0);

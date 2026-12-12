@@ -10,7 +10,7 @@ const groq = "https://api.groq.com/openai/v1/chat/completions";
 const primary = "gpt-6-luna";
 const secondary = "openai/gpt-oss-20b";
 
-export async function fixture({overrides={}, extra=false, edgeLimit=100}={}) {
+export async function fixture({overrides={}, extra=false, edgeLimit=100, owner=false}={}) {
   const password = randomBytes(24).toString("hex");
   const salt = randomBytes(32), iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm",pbkdf2Sync(password,salt,100000,32,"sha256"),iv);
@@ -20,7 +20,7 @@ export async function fixture({overrides={}, extra=false, edgeLimit=100}={}) {
   ];
   if (extra) entries.push({provider:"Extra",key:"unused"});
   const vault = "KK_VAULT_" + Buffer.concat([salt,iv,cipher.update(JSON.stringify(entries)),cipher.final(),cipher.getAuthTag()]).toString("base64");
-  const bundle = await build({entryPoints:["worker/ask.ts"],bundle:true,platform:"browser",format:"esm",target:"es2022",write:false});
+  const bundle = await build({entryPoints:[owner ? "worker/owner.ts" : "worker/ask.ts"],bundle:true,platform:"browser",format:"esm",target:"es2022",write:false});
   const calls = [];
   const engine = new Miniflare(convertV4MiniflareOptions({
     modules:true, script:bundle.outputFiles[0].text, compatibilityDate:"2026-12-01", cf:false,

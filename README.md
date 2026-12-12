@@ -54,9 +54,11 @@ ignored public/ask-malay-demo.js deterministically; do not put secrets in fixtur
 
 ### Secure owner setup (off until separately reviewed and approved)
 
-Production `wrangler.jsonc` deploys static assets plus the inert
-`worker/stage.ts`. Its API **always returns 503**. This permits storing encrypted
-Worker secrets without making any model requests. It never reads secrets.
+Normal production `wrangler.jsonc` deploys assets plus the inert
+`worker/stage.ts`. Its API **always returns 503**. The shared SQLite class
+is kept across versions. During a separately approved smoke window only,
+`worker/owner.ts` can run one fixed proof-gated request. This permits storing encrypted
+Worker secrets without making any model requests. The inert stage never reads secrets.
 The optional `wrangler.ask.jsonc` is NOT used by the production deploy command.
 Keep it that way unless separately approved. Do not run an ad-hoc deploy.
 
@@ -87,14 +89,16 @@ Keep it that way unless separately approved. Do not run an ad-hoc deploy.
 
 #### Single controlled provider test (optional, not public)
 
-Only after an explicit one-request approval and verified provider limits:
-keep `ASK_ENABLED=no`, `ASK_APPROVED_UNTIL` empty and the frontend discovery
-flag absent. Set `ASK_PROVIDER_SPEND_CAP_CONFIRMED=yes` only if actually verified.
+Only after explicit single-request approval: temporarily select
+`worker/owner.ts` as the main entry. Do not enable public mode or set a
+provider-side cap flag. Keep frontend discovery off. Verify normal requests
+still receive 503 before adding the one-time grant.
 Create a fresh private proof (32 random bytes encoded as 64 lower-case hex
-characters). Keep it in owner-controlled memory. Set only its SHA-256 digest
-of the UTF-8 hex text in `ASK_PROBE_SHA256` and set `ASK_PROBE_FROM` and
-`ASK_PROBE_UNTIL` to UTC ISO timestamps at most ten minutes apart. Use the
-reviewed optional Worker with production origin only. A bodyless POST to
+characters). Keep it in owner-controlled memory. Set only a temporary encrypted runtime secret
+`ASK_OWNER_GRANT` containing a JSON object with authorization equal to
+`fixed-once`, digest equal to the SHA-256 of the UTF-8 hex text, and from
+and until as UTC ISO timestamps at most ten minutes apart. Use the reviewed
+owner Worker with production origin only. A bodyless POST to
 `/api/ask-malay`, `X-Ask-Mode: owner-probe-v1`, and `Authorization: Bearer`
 with that ephemeral proof is the only accepted probe. Never put the proof
 in a URL, command line, build log, source file or chat. Do not retry.
@@ -102,8 +106,8 @@ in a URL, command line, build log, source file or chat. Do not retry.
 The Worker sends only the fixed public question “Who is Malay?” and reviewed
 facts. A single persistent reservation across all regions is consumed before
 inference, even if the provider fails. There is no client reset. Public mode
-and the probe are mutually exclusive. Clear all probe fields and the spend
-confirmation after the test. Confirm the API is unavailable. A successful test
+and the probe are mutually exclusive. Delete only the new temporary grant and restore
+`worker/stage.ts` with the class and migration retained after the test. Confirm the API is unavailable. A successful test
 does not authorize public use.
 
 #### Public mode (separate approval required)

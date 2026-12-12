@@ -1,3 +1,4 @@
+export { AskBudget } from "./budget";
 // Deliberately inert production entry point. Cloudflare needs a runtime to
 // accept private secrets. This build reads none of them and has no AI client.
 interface StageBindings { ASSETS: { fetch(request: Request): Promise<Response> } }

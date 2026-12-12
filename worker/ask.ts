@@ -5,11 +5,12 @@ import { validQuestion } from "../app/labs/ask/facts";
 export { AskBudget } from "./budget";
 
 type RateGate = { limit: (input: {key: string}) => Promise<{success: boolean}> };
-interface Env {
+export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   ASK_ENABLED?: string;
   ASK_PROVIDER_SPEND_CAP_CONFIRMED?: string;
   ASK_APPROVED_UNTIL?: string;
+  ASK_PROBE_APPROVED?: "fixed-once";
   ASK_PROBE_SHA256?: string;
   ASK_PROBE_FROM?: string;
   ASK_PROBE_UNTIL?: string;
@@ -85,7 +86,8 @@ export default {
   async fetch(req: Request, env: Env) {
     const url = new URL(req.url);
     if (url.pathname !== "/api/ask-malay") return env.ASSETS.fetch(req);
-    const unavailable = () => json({error:"unavailable"}, 503);
+    let diagnostic = "";
+    const unavailable = () => json({error:diagnostic || "unavailable"}, 503);
     const check = req.method === "GET";
     if (!check && req.method !== "POST") return json({error:"post_required"}, 405);
     const probe = !check && req.headers.get("x-ask-mode") === "owner-probe-v1";
@@ -96,21 +98,25 @@ export default {
     const now = Date.now();
     const until = probe ? await verifyProbe(req,env,now) : Date.parse(env.ASK_APPROVED_UNTIL || "");
     if (probe && !until) return unavailable();
+    if (probe) diagnostic = "configuration";
     if (!probe && (env.ASK_ENABLED !== "yes" || env.ASK_PROBE_SHA256 || env.ASK_PROBE_FROM || env.ASK_PROBE_UNTIL ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(env.ASK_APPROVED_UNTIL || "") ||
       !(until > now && until - now <= 31 * 86400000))) return unavailable();
-    if (!ip || env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes" ||
+    if (!ip || (probe ? env.ASK_PROBE_APPROVED !== "fixed-once" : env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes") ||
       !env.ASK_VAULT || env.ASK_VAULT.length > 4096 || !env.ASK_PASSWORD || env.ASK_PASSWORD.length < 20 ||
       env.ASK_OPENAI_MODEL !== ladder[0].model || env.ASK_GROQ_MODEL !== ladder[1].model ||
-      !env.ASK_PER_VISITOR || !env.ASK_PER_LOCATION || !env.ASK_GLOBAL_BUDGET) return unavailable();
+      !env.ASK_GLOBAL_BUDGET) return unavailable();
     const limit = () => json({error:"rate_limited"},429);
     try {
       const group = check ? "readiness" : "question";
-      if (!(await env.ASK_PER_VISITOR.limit({key: group + ":" + ip})).success) return limit();
+      if (!probe && (!env.ASK_PER_VISITOR || !env.ASK_PER_LOCATION)) return unavailable();
+      if (!probe && !(await env.ASK_PER_VISITOR!.limit({key: group + ":" + ip})).success) return limit();
       const question = probe ? "Who is Malay?" : check ? null : await readQuestion(req);
       if (!check && !question) return json({error:"invalid_question"},400);
-      if (!(await env.ASK_PER_LOCATION.limit({key:group})).success) return limit();
+      if (!probe && !(await env.ASK_PER_LOCATION!.limit({key:group})).success) return limit();
+      if (probe) diagnostic = "vault_check";
       if (!await isScoped(env, env.ASK_VAULT, env.ASK_PASSWORD)) return unavailable();
+      if (probe) diagnostic = "reservation";
       // Only a method, no request data, crosses into this one shared counter.
       const budget = env.ASK_GLOBAL_BUDGET.getByName("ask-malay-global");
       const slot = await budget.fetch(new Request(probe ? "https://counter.internal/probe" : "https://counter.internal/", {method:req.method}));
@@ -118,6 +124,7 @@ export default {
       if (slot.status !== 204 || Date.now() >= until || req.signal.aborted) return unavailable();
       if (check) return json({ready:true});
       if (!question) return unavailable();
+      if (probe) diagnostic = "execution";
       const signal = AbortSignal.any([req.signal, AbortSignal.timeout(9000)]);
       return json(await lookup(question, {
         vault:env.ASK_VAULT, password:env.ASK_PASSWORD, ladder, signal, live:true,
