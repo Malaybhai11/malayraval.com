@@ -15,8 +15,8 @@ export async function fixture({overrides={}, shape="normal", edgeLimit=100, owne
   const cipher = createCipheriv("aes-256-gcm",pbkdf2Sync(password,salt,100000,32,"sha256"),iv);
   const token = "mock-only.token-without-provider-prefix";
   const entries = [{provider:"OpenAI", key:"unused-mock-only"}];
-  entries.push({provider:"Inception",key:"blocked-mock-only"},{provider:"Inception",key:"approved-mock-only"});
-  if (!["missing","gemini"].includes(shape)) entries.push({provider:"Groq",key:shape==="invalid" ? "space in bearer" : token});
+  if (!owner || !["missing","invalid"].includes(shape)) entries.push({provider:"Inception",key:shape==="same" ? "aa-blocked-mock-only" : "blocked-mock-only"},{provider:"Inception",key:"approved-mock-only"});
+  if (!owner && !["missing","gemini"].includes(shape)) entries.push({provider:"Groq",key:shape==="invalid" ? "space in bearer" : token});
   if (shape==="duplicate") entries.push({provider:"GROQ",key:"ambiguous-mock-only"});
   if (shape==="both" || shape==="gemini") entries.push({provider:"Gemini",key:"google-mock-only"});
   const vault = "KK_VAULT_" + Buffer.concat([salt,iv,cipher.update(JSON.stringify(entries)),cipher.final(),cipher.getAuthTag()]).toString("base64");
@@ -50,7 +50,7 @@ export async function fixture({overrides={}, shape="normal", edgeLimit=100, owne
         schema?.strict===true && schema.schema.properties.ids.items.enum.includes("bio") &&
         data.messages.length===2 && data.messages[0].role==="system" && data.messages[1].role==="user" &&
         (!owner || q==="Who is Malay?") && Buffer.byteLength(JSON.stringify(data)) <= 4096});
-      if(q==="Payment needed") return Response.json({error:{message:"private upstream failure"}},{status:402});
+      if(q==="Payment needed" || shape==="declined") return Response.json({error:{message:"private upstream failure"}},{status:402});
       if(q==="Failure" || (req.url===endpoint && q==="What happens on a rate limit?")) {
         return Response.json({error:{message:"private upstream failure"}},{status:q==="Failure"?503:429});
       }

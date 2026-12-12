@@ -104,7 +104,7 @@ test("Cloudflare runtime serves existing assets and headers without any external
   }finally{await engine.dispose()}
 });
 
-test("owner probe is time-boxed, fixed input and atomically one-shot even under concurrent retries",async()=>{
+test("owner probe is time-boxed, fixed input and atomically one-shot even under concurrent retries",{skip: Date.now()>=Date.parse("2026-12-28T00:00:00Z")},async()=>{
   const {randomBytes,createHash}=await import("node:crypto");
   const token=randomBytes(32).toString("hex");
   const opts={
@@ -124,8 +124,24 @@ test("owner probe is time-boxed, fixed input and atomically one-shot even under 
     assert.equal(batch.filter(s=>s===200).length,1,JSON.stringify(batch));
     assert.equal(batch.filter(s=>s===429).length,5);
     assert.equal(calls.length,1);
-    assert.deepEqual(calls,[{model:"openai/gpt-oss-20b",validAuth:true,validBody:true}]);
+    assert.deepEqual(calls,[{model:"mercury-3",validAuth:true,validBody:true}]);
   } finally {await dispose()}
+  for(const shape of ["same","declined"]) {
+    const check=await fixture({shape,owner:true,overrides:{ASK_OWNER_GRANT:JSON.stringify(opts)}});
+    try {
+      const res=await check.probe(token);
+      if(shape==="same"){
+        assert.equal(res.status,503);
+        assert.deepEqual(await res.json(),{error:"same_primary"});
+        assert.equal(check.calls.length,0);
+      }else{
+        const json=await res.json();
+        assert.deepEqual(json.attempts.map(a=>a.status),[402]);
+        assert.equal((await check.probe(token)).status,429);
+        assert.deepEqual(check.calls,[{model:"mercury-3",validAuth:true,validBody:true}]);
+      }
+    }finally{await check.dispose()}
+  }
   const expired=await fixture({owner:true,overrides:{ASK_OWNER_GRANT:JSON.stringify({...opts,until:new Date(Date.now()-1000).toISOString()})}});
   try {
     assert.equal((await expired.probe(token)).status,503);

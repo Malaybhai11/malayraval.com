@@ -17,6 +17,7 @@ export interface Env {
   ASK_PROBE_UNTIL?: string;
   ASK_ROUTE_POLICY?: string;
   ASK_FUNDED_INCEPTION_SLOT?: string;
+  ASK_MATCH_MARSHELL_PRIMARY?: "fresh";
   ASK_VAULT?: string;
   ASK_PASSWORD?: string;
   ASK_PER_VISITOR?: RateGate;
@@ -31,7 +32,7 @@ const origin = "https://malayraval.com";
 // credential per eligible provider for the entire request. No key rotation.
 const policy = "cited-v2";
 const cutoff = Date.parse("2026-12-28T00:00:00Z");
-async function scope(vault: string, password: string, funded?: string) {
+async function scope(vault: string, password: string, funded?: string, marshell?: "fresh") {
   const entries = await decryptVault(vault,password);
   const acceptable = (s:string) => /^[A-Za-z0-9._~+/-]{1,512}={0,2}$/.test(s);
   const choose = (provider: string) =>
@@ -45,6 +46,17 @@ async function scope(vault: string, password: string, funded?: string) {
   if (!candidates.length && funded && /^[1-9][0-9]?$/.test(funded) && Date.now()<cutoff) {
     const key = entries.filter(e=>e.provider.toLowerCase()==="inception")[Number(funded)-1]?.key;
     if (key && acceptable(key)) candidates.push({provider:"Inception", model:"mercury-3",key});
+  }
+  if (marshell === "fresh") {
+    if (Date.now()>=cutoff || candidates.length || funded) return "no_authorized_route";
+    // KeyKing 3.1.1 QuotaMap.sortKeys gives every key equal headroom on
+    // a fresh instance and breaks ties by lexical order. Match exactly that
+    // one primary, or stop. Never advance to another entry after a failure.
+    const pool = entries.filter(e=>e.provider.toLowerCase()==="inception").map(e=>e.key);
+    const primary = [...new Set(pool)].sort()[0];
+    if (!primary || !acceptable(primary)) return "no_authorized_route";
+    if (primary === pool.find(acceptable)) return "same_primary";
+    candidates.push({provider:"Inception",model:"mercury-3",key:primary});
   }
   if (!candidates.length) return "no_authorized_route";
   const ladder:Ladder = candidates.map(({provider,model})=>({provider,model}));
@@ -144,7 +156,7 @@ export default {
       if (!check && !question) return json({error:"invalid_question"},400);
       if (!probe && !(await env.ASK_PER_LOCATION!.limit({key:group})).success) return limit();
       if (probe) diagnostic = "vault_unlock";
-      const isolated = await scope(env.ASK_VAULT, env.ASK_PASSWORD, env.ASK_FUNDED_INCEPTION_SLOT);
+      const isolated = await scope(env.ASK_VAULT, env.ASK_PASSWORD, env.ASK_FUNDED_INCEPTION_SLOT, env.ASK_MATCH_MARSHELL_PRIMARY);
       if (typeof isolated === "string") {
         if (probe) diagnostic = isolated;
         return unavailable();
