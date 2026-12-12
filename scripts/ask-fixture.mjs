@@ -63,5 +63,8 @@ export async function fixture({overrides={}, extra=false, edgeLimit=100}={}) {
       body:method==="POST" ? JSON.stringify({question}):undefined,
     });
   }
-  return {request,calls,dispose:()=>engine.dispose()};
+  const probe=(proof,body)=>engine.dispatchFetch(origin+"/api/ask-malay",{
+    method:"POST",headers:{"CF-Connecting-IP":"192.0.2.10","X-Ask-Mode":"owner-probe-v1","Authorization":"Bearer "+proof},body,
+  });
+  return {request,probe,calls,dispose:()=>engine.dispose()};
 }

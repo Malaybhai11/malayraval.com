@@ -10,6 +10,9 @@ interface Env {
   ASK_ENABLED?: string;
   ASK_PROVIDER_SPEND_CAP_CONFIRMED?: string;
   ASK_APPROVED_UNTIL?: string;
+  ASK_PROBE_SHA256?: string;
+  ASK_PROBE_FROM?: string;
+  ASK_PROBE_UNTIL?: string;
   ASK_OPENAI_MODEL?: string;
   ASK_GROQ_MODEL?: string;
   ASK_VAULT?: string;
@@ -37,6 +40,19 @@ async function isScoped(env: Env, vault: string, password: string) {
       || !entries.some(e => e.provider === "Groq" && /^gsk_[A-Za-z0-9_-]{20,300}$/.test(e.key))) return false;
   validated.add(env);
   return true;
+}
+
+// Owner-only, single-use QA. No user data or reusable credentials.
+async function verifyProbe(req: Request, env: Env, now: number) {
+  const from = Date.parse(env.ASK_PROBE_FROM ?? "");
+  const until = Date.parse(env.ASK_PROBE_UNTIL ?? "");
+  const token = req.headers.get("authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+  if (!token || Number(req.headers.get("content-length")) !== 0 || req.headers.has("transfer-encoding") || env.ASK_ENABLED !== "no" || env.ASK_APPROVED_UNTIL ||
+      !(from <= now && now < until && until - from <= 600000) ||
+      !/^[0-9a-f]{64}$/.test(env.ASK_PROBE_SHA256 ?? "")) return 0;
+  const result = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const hex = Array.from(new Uint8Array(result), b => b.toString(16).padStart(2, "0")).join("");
+  return hex === env.ASK_PROBE_SHA256 ? until : 0;
 }
 
 function json(data: unknown, status = 200) {
@@ -72,15 +88,18 @@ export default {
     const unavailable = () => json({error:"unavailable"}, 503);
     const check = req.method === "GET";
     if (!check && req.method !== "POST") return json({error:"post_required"}, 405);
-    if (url.origin !== origin || url.search || req.headers.get("x-ask-mode") !== "live-v1" ||
-        (!check && (req.headers.get("origin") !== origin ||
+    const probe = !check && req.headers.get("x-ask-mode") === "owner-probe-v1";
+    if (url.origin !== origin || url.search || (!probe && req.headers.get("x-ask-mode") !== "live-v1") ||
+        (!check && !probe && (req.headers.get("origin") !== origin ||
           req.headers.get("content-type")?.split(";")[0].trim() !== "application/json"))) return json({error:"denied"},403);
     const ip = req.headers.get("CF-Connecting-IP");
-    const until = Date.parse(env.ASK_APPROVED_UNTIL || "");
     const now = Date.now();
-    if (!ip || env.ASK_ENABLED !== "yes" || env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes" ||
+    const until = probe ? await verifyProbe(req,env,now) : Date.parse(env.ASK_APPROVED_UNTIL || "");
+    if (probe && !until) return unavailable();
+    if (!probe && (env.ASK_ENABLED !== "yes" || env.ASK_PROBE_SHA256 || env.ASK_PROBE_FROM || env.ASK_PROBE_UNTIL ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(env.ASK_APPROVED_UNTIL || "") ||
-      !(until > now && until - now <= 31 * 86400000) ||
+      !(until > now && until - now <= 31 * 86400000))) return unavailable();
+    if (!ip || env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes" ||
       !env.ASK_VAULT || env.ASK_VAULT.length > 4096 || !env.ASK_PASSWORD || env.ASK_PASSWORD.length < 20 ||
       env.ASK_OPENAI_MODEL !== ladder[0].model || env.ASK_GROQ_MODEL !== ladder[1].model ||
       !env.ASK_PER_VISITOR || !env.ASK_PER_LOCATION || !env.ASK_GLOBAL_BUDGET) return unavailable();
@@ -88,13 +107,13 @@ export default {
     try {
       const group = check ? "readiness" : "question";
       if (!(await env.ASK_PER_VISITOR.limit({key: group + ":" + ip})).success) return limit();
-      const question = check ? null : await readQuestion(req);
+      const question = probe ? "Who is Malay?" : check ? null : await readQuestion(req);
       if (!check && !question) return json({error:"invalid_question"},400);
       if (!(await env.ASK_PER_LOCATION.limit({key:group})).success) return limit();
       if (!await isScoped(env, env.ASK_VAULT, env.ASK_PASSWORD)) return unavailable();
       // Only a method, no request data, crosses into this one shared counter.
       const budget = env.ASK_GLOBAL_BUDGET.getByName("ask-malay-global");
-      const slot = await budget.fetch(new Request("https://counter.internal/", {method:req.method}));
+      const slot = await budget.fetch(new Request(probe ? "https://counter.internal/probe" : "https://counter.internal/", {method:req.method}));
       if (slot.status === 429) return limit();
       if (slot.status !== 204 || Date.now() >= until || req.signal.aborted) return unavailable();
       if (check) return json({ready:true});

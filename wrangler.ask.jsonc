@@ -28,6 +28,9 @@
     "ASK_GROQ_MODEL": "openai/gpt-oss-20b",
     "ASK_ENABLED": "no",
     "ASK_PROVIDER_SPEND_CAP_CONFIRMED": "no",
-    "ASK_APPROVED_UNTIL": ""
+    "ASK_APPROVED_UNTIL": "",
+    "ASK_PROBE_SHA256": "",
+    "ASK_PROBE_FROM": "",
+    "ASK_PROBE_UNTIL": ""
   }
 }

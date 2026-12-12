@@ -15,12 +15,15 @@ export class AskBudget {
     if (!reserve && request.method !== "GET") return new Response(null, { status: 405 });
     const date = new Date().toISOString();
     const buckets = [[date.slice(0, 10), 25], [date.slice(0, 7), 250]] as const;
+    const probe = reserve && new URL(request.url).pathname === "/probe";
     const ok = this.store.transactionSync(() => {
+      if (probe && [...this.store.sql.exec("SELECT count FROM quota WHERE bucket = 'owner-probe'")].length) return false;
       for (const [name, limit] of buckets) {
         const [row] = this.store.sql.exec("SELECT count FROM quota WHERE bucket = ?", name);
         if (row && row.count >= limit) return false;
       }
       if (reserve) {
+        if (probe) this.store.sql.exec("INSERT INTO quota VALUES ('owner-probe', 1)");
         for (const [name] of buckets) {
           this.store.sql.exec("INSERT INTO quota VALUES (?, 1) ON CONFLICT(bucket) DO UPDATE SET count = count + 1",name);
         }

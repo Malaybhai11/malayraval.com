@@ -16,6 +16,8 @@ npm run build
 npm run typecheck
 npm test
 npm run deploy:check
+npm run ask:test
+npm run ask:check
 ```
 
 ## Production
@@ -50,28 +52,78 @@ No saved history, keys or account. TypeScript and the preview are built with Nod
 Use npm run build before npm test. The prebuild and predev scripts regenerate the
 ignored public/ask-malay-demo.js deterministically; do not put secrets in fixtures.
 
-### Optional live model selection (off, not part of the static deploy)
+### Secure owner setup (off until separately reviewed and approved)
 
-The isolated worker/ask.ts and wrangler.ask.jsonc are a reference for a separately
-reviewed activation; npm run ask:check bundles them locally without deploying.
-The SDK decrypts its own scoped vault with Web Crypto: no desktop proxy or tunnel.
-A live model selects up to two fact IDs; no tool calls, URLs or generated prose are
-executed or rendered. Provider calls always transmit the question plus approved
-public facts. Do not enable before reviewing provider data retention, applicable user
-notice and actual spending limits. No app-level prompt logging; infrastructure and
-provider retention are separate. Never use personal credentials or an unrestricted vault.
+Production `wrangler.jsonc` deploys static assets plus the inert
+`worker/stage.ts`. Its API **always returns 503**. This permits storing encrypted
+Worker secrets without making any model requests. It never reads secrets.
+The optional `wrangler.ask.jsonc` is NOT used by the production deploy command.
+Keep it that way unless separately approved. Do not run an ad-hoc deploy.
 
-To activate after separate approval, provision only the two intended service keys
-with enforceable hard, prepaid provider budgets. If hard caps are unavailable, stay
-in preview mode. Review and allocate unique rate limit namespaces (3 per visitor
-and 15 per location each minute; Cloudflare edge limits are approximate and are
-not a global spending limit). The optional configuration requires server-only
-ASK_VAULT and ASK_PASSWORD secrets, explicit approved ASK_OPENAI_MODEL and
-ASK_GROQ_MODEL identifiers, and ASK_ENABLED plus ASK_PROVIDER_SPEND_CAP_CONFIRMED
-set to yes. Validate Worker CPU budget and vault decryption on isolated staging before
-any production activation. Opt in at build time with NEXT_PUBLIC_ASK_LIVE=1 only
-for that reviewed paired deployment. Never put secrets in client environment variables.
-Up to 220 characters, 1024 body bytes, 48 generated tokens, 2 attempts, 4 seconds per
-attempt, 8.5 seconds overall plus a 9-second abort, 11.5 seconds on the client.
-An error never substitutes the demo for a real response. Restore the default
-static build (no NEXT_PUBLIC_ASK_LIVE) and default Wrangler config to disable.
+1. Rotate any previously exposed credentials. Use dedicated, project-scoped
+   OpenAI and Groq keys; restrict allowed models, hard provider budgets and rate
+   limits. A spending alert is not a hard cap. If you cannot enforce the approved
+   limits, leave live operation off. Check provider data retention and your
+   Cloudflare plan, CPU limits and spending controls. A vault format check
+   cannot verify financial limits or whether provider credentials work.
+2. In KeyKing export a new two-entry vault containing exactly one **OpenAI**
+   and one **Groq** key, no personal or other providers. Use a unique random
+   password of at least 20 characters. Keep the password in a password manager.
+3. Owner only: Cloudflare → Workers & Pages → malayraval-portfolio → Settings →
+   Variables and Secrets → Add → Secret. Enter `ASK_VAULT` and `ASK_PASSWORD`
+   separately as runtime secrets. Save/Deploy on the inert release. Never use
+   Build variables, API examples, Git, chat, logs or a `NEXT_PUBLIC_` variable
+   for these values. Check only names/types with Wrangler's secret list.
+4. After building, `npm run ask:test` uses local Miniflare with all provider
+   traffic replaced, including concurrent and denied requests.
+   `npm run deploy:check` checks the inert stage; `npm run ask:check` dry-runs
+   the optional profile. Neither provisions Cloudflare resources.
+5. Before any live test, separately review the optional profile and its
+   SQLite Durable Object migration, both rate-limit namespaces and the budget.
+   Do not deploy a migration without approval. After a migration, retain that
+   class and migration history for rollback; first close access by setting
+   `ASK_ENABLED=no` and clearing activation/probe values in the **same** profile.
+   Do not assume an older script without the Durable Object class can replace it.
+
+#### Single controlled provider test (optional, not public)
+
+Only after an explicit one-request approval and verified provider limits:
+keep `ASK_ENABLED=no`, `ASK_APPROVED_UNTIL` empty and the frontend discovery
+flag absent. Set `ASK_PROVIDER_SPEND_CAP_CONFIRMED=yes` only if actually verified.
+Create a fresh private proof (32 random bytes encoded as 64 lower-case hex
+characters). Keep it in owner-controlled memory. Set only its SHA-256 digest
+of the UTF-8 hex text in `ASK_PROBE_SHA256` and set `ASK_PROBE_FROM` and
+`ASK_PROBE_UNTIL` to UTC ISO timestamps at most ten minutes apart. Use the
+reviewed optional Worker with production origin only. A bodyless POST to
+`/api/ask-malay`, `X-Ask-Mode: owner-probe-v1`, and `Authorization: Bearer`
+with that ephemeral proof is the only accepted probe. Never put the proof
+in a URL, command line, build log, source file or chat. Do not retry.
+
+The Worker sends only the fixed public question “Who is Malay?” and reviewed
+facts. A single persistent reservation across all regions is consumed before
+inference, even if the provider fails. There is no client reset. Public mode
+and the probe are mutually exclusive. Clear all probe fields and the spend
+confirmation after the test. Confirm the API is unavailable. A successful test
+does not authorize public use.
+
+#### Public mode (separate approval required)
+
+Only for the reviewed optional profile with no probe fields: `ASK_ENABLED=yes`,
+`ASK_PROVIDER_SPEND_CAP_CONFIRMED=yes`, `ASK_APPROVED_UNTIL` as UTC
+YYYY-MM-DDTHH:mm:ssZ within 31 days, `ASK_OPENAI_MODEL=gpt-6-luna`,
+`ASK_GROQ_MODEL=openai/gpt-oss-20b`. Only `NEXT_PUBLIC_ASK_LIVE=1` enables
+frontend discovery in a paired build. It carries no credential. Readiness
+requires valid configuration, a decryptable scoped vault and remaining quota.
+The visitor still has to opt in. Queries go to OpenAI and, if needed, Groq.
+Providers may retain these requests. The model selects at most two source IDs;
+the UI renders reviewed text and citations only. No tools, arbitrary URLs,
+model-generated prose, raw errors or reasoning are shown. No app prompt logs.
+
+Limits: 220 characters, 1,024 body bytes, two non-streaming SDK attempts,
+384 completion tokens per attempt including reasoning, 4 seconds per attempt,
+8.5 seconds overall SDK timeout, 9-second abort and 11.5-second client timeout.
+The edge gates are approximate (3 per IP and 15 per location per minute per
+request category); the shared object atomically reserves at most 25 questions
+per UTC day and 250 per UTC month. Counts are not currency limits. Check real
+Worker CPU usage, provider restrictions, response shape and failure handling
+before public launch. No live failure falls back to the browser simulation.

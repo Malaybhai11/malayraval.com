@@ -102,3 +102,31 @@ test("Cloudflare runtime serves existing assets and headers without any external
     assert.equal(calls,0);
   }finally{await engine.dispose()}
 });
+
+test("owner probe is time-boxed, fixed input and atomically one-shot even under concurrent retries",async()=>{
+  const {randomBytes,createHash}=await import("node:crypto");
+  const token=randomBytes(32).toString("hex");
+  const opts={
+    ASK_ENABLED:"no", ASK_APPROVED_UNTIL:"", ASK_PROBE_SHA256:createHash("sha256").update(token).digest("hex"),
+    ASK_PROBE_FROM:new Date(Date.now()-5000).toISOString(),ASK_PROBE_UNTIL:new Date(Date.now()+295000).toISOString(),
+  };
+  const {request,probe,calls,dispose}=await fixture({overrides:opts});
+  try {
+    assert.equal((await request()).status,503);
+    assert.equal((await request("Who is Malay?")).status,503);
+    assert.equal((await probe("0".repeat(64))).status,503);
+    assert.equal((await probe(token,"custom prompt")).status,503);
+    assert.equal(calls.length,0);
+    const batch=await Promise.all(Array.from({length:6},async()=> {
+      const r=await probe(token); if(r.status===200) assert.deepEqual((await r.json()).ids,["bio"]); return r.status;
+    }));
+    assert.equal(batch.filter(s=>s===200).length,1,JSON.stringify(batch));
+    assert.equal(batch.filter(s=>s===429).length,5);
+    assert.equal(calls.length,1);
+  } finally {await dispose()}
+  const expired=await fixture({overrides:{...opts,ASK_PROBE_UNTIL:new Date(Date.now()-1000).toISOString()}});
+  try {
+    assert.equal((await expired.probe(token)).status,503);
+    assert.equal(expired.calls.length,0);
+  } finally {await expired.dispose()}
+});
