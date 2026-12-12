@@ -24,7 +24,8 @@
   "migrations": [{"tag":"ask-budget-v1","new_sqlite_classes":["AskBudget"]}],
   "observability": {"enabled": false},
   "vars": {
-    "ASK_INCEPTION_MODEL": "mercury-3",
+    "ASK_ROUTE_POLICY": "cited-v2",
+    "ASK_FUNDED_INCEPTION_SLOT": "",
     "ASK_ENABLED": "no",
     "ASK_LIMITED_PILOT": "",
     "ASK_PROVIDER_SPEND_CAP_CONFIRMED": "no",

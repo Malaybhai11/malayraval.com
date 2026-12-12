@@ -15,7 +15,7 @@ export default {
       return await ask.fetch(req, {
         ASSETS:env.ASSETS, ASK_GLOBAL_BUDGET:env.ASK_GLOBAL_BUDGET,
         ASK_VAULT:env.ASK_VAULT, ASK_PASSWORD:env.ASK_PASSWORD,
-        ASK_INCEPTION_MODEL:"mercury-3",
+        ASK_ROUTE_POLICY:"cited-v2", ASK_FUNDED_INCEPTION_SLOT:env.ASK_FUNDED_INCEPTION_SLOT,
         ASK_ENABLED:"no", ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no",
         ASK_PROBE_APPROVED:"fixed-once", ASK_PROBE_SHA256:grant.digest,
         ASK_PROBE_FROM:grant.from, ASK_PROBE_UNTIL:grant.until,

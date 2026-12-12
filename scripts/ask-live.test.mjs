@@ -2,18 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./ask-fixture.mjs";
 
-test("the live SDK uses only the first eligible Inception key in vault order, sanitizes failures, and reserves global slots atomically", async () => {
+test("the live SDK uses one credential per authorized provider, sanitizes failures, and reserves global slots atomically", async () => {
   const {request,calls,dispose}=await fixture();
   try {
-    assert.deepEqual(await (await request()).json(),{ready:true});
+    assert.deepEqual(await (await request()).json(),{ready:true,providers:["Groq"]});
     assert.equal(calls.length,0);
     const primary=await (await request("Who is Malay?")).json();
     assert.deepEqual(primary.ids,["bio"]);
     assert.equal(primary.attempts.length,1);
-    assert.deepEqual(primary.attempts.map(a=>[a.provider,a.model,a.ok]),[["Inception","mercury-3",true]]);
+    assert.deepEqual(primary.attempts.map(a=>[a.provider,a.model,a.ok]),[["Groq","openai/gpt-oss-20b",true]]);
     const denied=await (await request("What happens on a rate limit?")).json();
     assert.deepEqual(denied.ids,[]);
-    assert.deepEqual(denied.attempts.map(a=>[a.provider,a.ok,a.status]),[["Inception",false,429]]);
+    assert.deepEqual(denied.attempts.map(a=>[a.provider,a.ok,a.status]),[["Groq",false,429]]);
     assert.ok(!denied.fallback);
     const invalid=await (await request("Invalid selection")).json();
     const failure=await (await request("Failure")).json();
@@ -35,7 +35,7 @@ test("the live SDK uses only the first eligible Inception key in vault order, sa
 
 test("live readiness declines unapproved configurations without provider traffic",async()=>{
   for (const options of [{shape:"missing"},{shape:"invalid"},{overrides:{ASK_PASSWORD:"invalid-long-password-should-not-unlock"}},{overrides:{ASK_ENABLED:"no"}},
-    {overrides:{ASK_APPROVED_UNTIL:"2000-01-01T00:00:00Z"}},{overrides:{ASK_INCEPTION_MODEL:"unapproved"}},
+    {overrides:{ASK_APPROVED_UNTIL:"2000-01-01T00:00:00Z"}},{overrides:{ASK_ROUTE_POLICY:"unapproved"}},
     {overrides:{ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no"}}]) {
     const {request,calls,dispose}=await fixture(options);
     try {
@@ -124,7 +124,7 @@ test("owner probe is time-boxed, fixed input and atomically one-shot even under 
     assert.equal(batch.filter(s=>s===200).length,1,JSON.stringify(batch));
     assert.equal(batch.filter(s=>s===429).length,5);
     assert.equal(calls.length,1);
-    assert.deepEqual(calls,[{model:"mercury-3",validAuth:true,validBody:true}]);
+    assert.deepEqual(calls,[{model:"openai/gpt-oss-20b",validAuth:true,validBody:true}]);
   } finally {await dispose()}
   const expired=await fixture({owner:true,overrides:{ASK_OWNER_GRANT:JSON.stringify({...opts,until:new Date(Date.now()-1000).toISOString()})}});
   try {
@@ -145,8 +145,8 @@ test("SDK accepts short nonempty passphrases; empty, oversized or invalid creden
   const grant=JSON.stringify({authorization:"fixed-once",digest:createHash("sha256").update(token).digest("hex"),
     from:new Date(Date.now()-5000).toISOString(),until:new Date(Date.now()+295000).toISOString()});
   for(const [opts,issue] of [[{password:""},"configuration"],[{password:"a".repeat(1025)},"configuration"],
-    [{shape:"missing"},"missing_inception"],
-    [{shape:"invalid"},"format_inception"],[{overrides:{ASK_PASSWORD:"incorrect"}},"vault_unlock"]]){
+    [{shape:"missing"},"no_authorized_route"],
+    [{shape:"invalid"},"no_authorized_route"],[{overrides:{ASK_PASSWORD:"incorrect"}},"vault_unlock"]]){
     const harness=await fixture({owner:true,...opts,overrides:{...opts.overrides,ASK_OWNER_GRANT:grant}});
     try {
       const result=await harness.probe(token);
@@ -158,10 +158,10 @@ test("SDK accepts short nonempty passphrases; empty, oversized or invalid creden
 });
 
 test("bounded pilot permits only cited follow-up context and never asserts a provider cap", async()=>{
-  const pilot={ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no",ASK_LIMITED_PILOT:"mercury-3,25/day,250/month"};
+  const pilot={ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no",ASK_LIMITED_PILOT:"cited-v2,25/day,250/month"};
   const {request,calls,dispose}=await fixture({overrides:pilot});
   try{
-    assert.deepEqual(await (await request()).json(),{ready:true});
+    assert.deepEqual(await (await request()).json(),{ready:true,providers:["Groq"]});
     for(const c of [["bio","now","projects"],["secret"],"arbitrary history",null]){
       assert.equal((await request("What about that?",c)).status,400);
     }
@@ -184,4 +184,35 @@ test("bounded pilot permits only cited follow-up context and never asserts a pro
     assert.equal((await long.request()).status,503);
     assert.equal(long.calls.length,0);
   }finally{await long.dispose()}
+});
+
+test("distinct-provider fallback is bounded and no key rotation follows a billing failure",async()=>{
+  const {request,calls,dispose}=await fixture({shape:"both"});
+  try{
+    assert.deepEqual(await (await request()).json(),{ready:true,providers:["Groq","Gemini"]});
+    const fallback=await (await request("What happens on a rate limit?")).json();
+    assert.deepEqual(fallback.attempts.map(a=>[a.provider,a.status,a.ok]),[["Groq",429,false],["Gemini",undefined,true]]);
+    assert.ok(fallback.fallback);
+    assert.equal(calls.length,2);
+    assert.ok(calls.every(c=>c.validAuth && c.validBody));
+  }finally{await dispose()}
+  const duplicate=await fixture({shape:"duplicate"});
+  try {
+    for(const prompt of ["Payment needed","Payment needed"]){
+      const result=await (await duplicate.request(prompt)).json();
+      assert.deepEqual(result.attempts.map(a=>a.status),[402]);
+    }
+    assert.equal(duplicate.calls.length,2);
+    assert.ok(duplicate.calls.every(c=>c.validAuth && c.validBody));
+  }finally{await duplicate.dispose()}
+  const funds=await fixture({shape:"missing",overrides:{ASK_FUNDED_INCEPTION_SLOT:"2"}});
+  try{
+    if (Date.now()>=Date.parse("2026-12-28T00:00:00Z")) {
+      assert.equal((await funds.request()).status,503);
+      return;
+    }
+    const fail=await (await funds.request("Payment needed")).json();
+    assert.equal(fail.attempts[0]?.status,402);
+    assert.deepEqual(funds.calls,[{model:"mercury-3",validAuth:true,validBody:true}]);
+  }finally{await funds.dispose()}
 });

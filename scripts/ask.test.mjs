@@ -42,7 +42,7 @@ test("optional inference path fails closed without opt-in or rate gates and reje
     const question={question:"Who is Malay?"};
     assert.equal((await handler.fetch(req(question),{})).status,503);
     const pass={limit:async()=>({success:true})};
-    const env={ASK_ENABLED:"yes",ASK_PROVIDER_SPEND_CAP_CONFIRMED:"yes",ASK_INCEPTION_MODEL:"mercury-3",ASK_VAULT:"invalid",ASK_PASSWORD:"sentinel-test-fixture-credential",ASK_APPROVED_UNTIL:new Date(Date.now()+3600000).toISOString().split(".")[0]+"Z",ASK_GLOBAL_BUDGET:{},ASK_PER_VISITOR:pass,ASK_PER_LOCATION:pass};
+    const env={ASK_ENABLED:"yes",ASK_PROVIDER_SPEND_CAP_CONFIRMED:"yes",ASK_ROUTE_POLICY:"cited-v2",ASK_VAULT:"invalid",ASK_PASSWORD:"sentinel-test-fixture-credential",ASK_APPROVED_UNTIL:new Date(Date.now()+3600000).toISOString().split(".")[0]+"Z",ASK_GLOBAL_BUDGET:{},ASK_PER_VISITOR:pass,ASK_PER_LOCATION:pass};
     assert.equal((await handler.fetch(req(question,"https://example.org"),env)).status,403);
     assert.equal((await handler.fetch(req({...question,model:"override"}),env)).status,400);
     assert.equal((await handler.fetch(req({question:"z".repeat(2000)}),env)).status,400);

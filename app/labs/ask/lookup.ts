@@ -1,7 +1,7 @@
 import { KeyKing, type CompleteInfo, type KeyKingMeta } from "keyking-sdk";
 import { facts, validQuestion } from "./facts";
 
-export type Ladder = [{provider: "Inception"; model: "mercury-3"}] | [{provider: "OpenAI"; model: string}, {provider: "Groq"; model: string}];
+export type Ladder = Array<{provider:"Groq"|"Gemini"|"Inception"|"OpenAI"; model:string}>;
 export type Attempt = { provider: string; model: string; ok: boolean; status?: number; reason?: string };
 export type Answer = {
   ids: string[]; attempts: Attempt[]; ms?: number; fallback?: boolean;
@@ -35,7 +35,7 @@ export async function lookup(question: string, config: {
     const request = {
       model: ladder[0].model, stream: false as const,
       ...(config.live ? {
-        max_tokens: 96, reasoning_effort: "instant",
+        max_tokens: 96, reasoning_effort: ladder[0].provider === "Inception" ? "instant" : "low",
         response_format: {type:"json_schema" as const, json_schema: {
           name:"source_selection", strict:true,
           schema:{type:"object",required:["ids"],additionalProperties:false,

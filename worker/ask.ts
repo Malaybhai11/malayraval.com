@@ -15,7 +15,8 @@ export interface Env {
   ASK_PROBE_SHA256?: string;
   ASK_PROBE_FROM?: string;
   ASK_PROBE_UNTIL?: string;
-  ASK_INCEPTION_MODEL?: string;
+  ASK_ROUTE_POLICY?: string;
+  ASK_FUNDED_INCEPTION_SLOT?: string;
   ASK_VAULT?: string;
   ASK_PASSWORD?: string;
   ASK_PER_VISITOR?: RateGate;
@@ -26,17 +27,27 @@ export interface Env {
 }
 
 const origin = "https://malayraval.com";
-const ladder: Ladder = [{provider: "Inception", model: "mercury-3"}];
-
-// The SDK orders tied same-provider keys lexically. Project the first eligible
-// Inception key in vault order into a fresh request-local encrypted SDK vault.
-// No input vault, projected vault or credential is logged, persisted or returned.
-async function scope(vault: string, password: string) {
-  const entries = (await decryptVault(vault, password))
-    .filter(e => e.provider.toLowerCase() === "inception");
-  if (!entries.length) return "missing_inception";
-  const selected = entries.find(e => /^[A-Za-z0-9._~+/-]{1,512}={0,2}$/.test(e.key));
-  if (!selected) return "format_inception";
+// No arbitrary model names or URLs from callers. In vault order, fix one
+// credential per eligible provider for the entire request. No key rotation.
+const policy = "cited-v2";
+const cutoff = Date.parse("2026-12-28T00:00:00Z");
+async function scope(vault: string, password: string, funded?: string) {
+  const entries = await decryptVault(vault,password);
+  const acceptable = (s:string) => /^[A-Za-z0-9._~+/-]{1,512}={0,2}$/.test(s);
+  const choose = (provider: string) =>
+    entries.find(e=>e.provider.toLowerCase()===provider && acceptable(e.key))?.key;
+  const candidates: {provider:"Groq"|"Gemini"|"Inception";model:string;key:string}[] = [];
+  const groq = choose("groq"), gemini = choose("gemini");
+  if (groq) candidates.push({provider:"Groq",model:"openai/gpt-oss-20b",key:groq});
+  if (gemini && gemini!==groq) candidates.push({provider:"Gemini",model:"gemini-3.1-flash-lite",key:gemini});
+  // No default Inception credential after a 402. Unlock one explicitly,
+  // only with a separately confirmed, owner-approved funded slot (1-based).
+  if (!candidates.length && funded && /^[1-9][0-9]?$/.test(funded) && Date.now()<cutoff) {
+    const key = entries.filter(e=>e.provider.toLowerCase()==="inception")[Number(funded)-1]?.key;
+    if (key && acceptable(key)) candidates.push({provider:"Inception", model:"mercury-3",key});
+  }
+  if (!candidates.length) return "no_authorized_route";
+  const ladder:Ladder = candidates.map(({provider,model})=>({provider,model}));
   const encode = new TextEncoder();
   const base64 = (data: Uint8Array) => btoa(String.fromCharCode(...data));
   const secret = base64(crypto.getRandomValues(new Uint8Array(32)));
@@ -47,10 +58,10 @@ async function scope(vault: string, password: string) {
     {name:"PBKDF2",hash:"SHA-256",iterations:100000,salt}, raw,
     {name:"AES-GCM",length:256},false,["encrypt"],
   );
-  const bytes = encode.encode(JSON.stringify([{provider:"Inception",key:selected.key}]));
+  const bytes = encode.encode(JSON.stringify(candidates.map(({provider,key})=>({provider,key}))));
   try {
     const payload = await crypto.subtle.encrypt({name:"AES-GCM",iv}, wrapping, bytes);
-    return {vault:"KK_VAULT_" + base64(new Uint8Array([...salt,...iv,...new Uint8Array(payload)])), password:secret};
+    return {vault:"KK_VAULT_" + base64(new Uint8Array([...salt,...iv,...new Uint8Array(payload)])), password:secret,ladder};
   } finally { bytes.fill(0); }
 }
 
@@ -117,11 +128,11 @@ export default {
       !(until > now && until - now <= 31 * 86400000))) return unavailable();
     // Public pilot explicitly authorizes application-only quotas for at most
     // 48 hours. Never infer or claim a provider-side spending cap.
-    const pilot = env.ASK_LIMITED_PILOT === "mercury-3,25/day,250/month" &&
+    const pilot = env.ASK_LIMITED_PILOT === "cited-v2,25/day,250/month" &&
       env.ASK_PROVIDER_SPEND_CAP_CONFIRMED === "no" && until - now <= 2 * 86400000;
     if (!ip || (probe ? env.ASK_PROBE_APPROVED !== "fixed-once" : !pilot && env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes") ||
       !env.ASK_VAULT || env.ASK_VAULT.length > 4096 || !env.ASK_PASSWORD || env.ASK_PASSWORD.length > 1024 ||
-      env.ASK_INCEPTION_MODEL !== ladder[0].model ||
+      env.ASK_ROUTE_POLICY !== policy ||
       !env.ASK_GLOBAL_BUDGET) return unavailable();
     const limit = () => json({error:"rate_limited"},429);
     try {
@@ -133,7 +144,7 @@ export default {
       if (!check && !question) return json({error:"invalid_question"},400);
       if (!probe && !(await env.ASK_PER_LOCATION!.limit({key:group})).success) return limit();
       if (probe) diagnostic = "vault_unlock";
-      const isolated = await scope(env.ASK_VAULT, env.ASK_PASSWORD);
+      const isolated = await scope(env.ASK_VAULT, env.ASK_PASSWORD, env.ASK_FUNDED_INCEPTION_SLOT);
       if (typeof isolated === "string") {
         if (probe) diagnostic = isolated;
         return unavailable();
@@ -144,12 +155,12 @@ export default {
       const slot = await budget.fetch(new Request(probe ? "https://counter.internal/probe" : "https://counter.internal/", {method:req.method}));
       if (slot.status === 429) return limit();
       if (slot.status !== 204 || Date.now() >= until || req.signal.aborted) return unavailable();
-      if (check) return json({ready:true});
+      if (check) return json({ready:true,providers:isolated.ladder.map(r=>r.provider)});
       if (!question) return unavailable();
       if (probe) diagnostic = "execution";
       const signal = AbortSignal.any([req.signal, AbortSignal.timeout(9000)]);
       return json(await lookup(question, {
-        ...isolated, ladder, signal, live:true, context:input?.context,
+        ...isolated, signal, live:true, context:input?.context,
       }));
     } catch { return unavailable(); }
   },

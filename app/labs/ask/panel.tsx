@@ -30,6 +30,7 @@ export function AskMalay() {
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
   const [state, setState] = useState<"checking" | "ready" | "busy" | "closed">("checking");
+  const [providers,setProviders] = useState("");
   const [check, setCheck] = useState(0);
   useEffect(() => {
     const control = new AbortController();
@@ -38,9 +39,14 @@ export function AskMalay() {
       headers: {"X-Ask-Mode": "live-v1"}, credentials: "omit", cache: "no-store",
       signal: control.signal, redirect: "error",
     }).then(async r => {
-      const ready = r.ok && r.headers.get("content-type")?.startsWith("application/json") &&
-        (await r.json()).ready === true;
-      if (!control.signal.aborted) setState(ready ? "ready" : r.status === 429 ? "busy" : "closed");
+      const details = r.ok && r.headers.get("content-type")?.startsWith("application/json") ? await r.json() : null;
+      const chain = details?.providers;
+      const ready = details?.ready === true && Array.isArray(chain) && chain.length && chain.length <= 2 &&
+        chain.every(p=>["Inception","Groq","Gemini"].includes(p));
+      if (!control.signal.aborted) {
+        setProviders(ready ? chain.map((p:string)=>p==="Gemini"?"Google Gemini":p).join(" and, on fallback, ") : "");
+        setState(ready ? "ready" : r.status === 429 ? "busy" : "closed");
+      }
     }).catch(() => { if (!control.signal.aborted) setState("closed"); }).finally(() => clearTimeout(timer));
     return () => { clearTimeout(timer); control.abort(); };
   }, [check]);
@@ -65,7 +71,7 @@ export function AskMalay() {
       if (task.current === control) {
         setTurns(old => [...old.slice(-3),{question:q, answer:result}]);
         setQuestion("");
-        if (result.attempts.some(a => a.status === 402 || a.status === 401 || a.status === 403)) setState("closed");
+        if (result.outcome==="failed" && result.attempts.some(a => a.status === 402 || a.status === 401 || a.status === 403)) setState("closed");
       }
     } catch (e) {
       if (task.current === control) setError(e instanceof Error && e.message === "limit"
@@ -82,13 +88,13 @@ export function AskMalay() {
   return (
     <section id="ask-malay" className={"lab-section " + styles.panel} aria-labelledby="ask-heading">
       <div className={styles.title}>
-        <h2 id="ask-heading">Ask Malay</h2>
+        <h2 id="ask-heading">Ask anything about Malay</h2>
         <Link href="/projects/keyking/" className={styles.powered}>
           <img src="/project-logos/keyking.webp" alt="" width="22" height="19" />
           Powered by KeyKing SDK <Arrow diagonal />
         </Link>
       </div>
-      {state === "ready" && <p className={styles.mode}>Mercury 3 selects passages from my public work. Each answer quotes the source and links back to it.</p>}
+      {state === "ready" && <p className={styles.mode}>AI selects passages from my public work. Each answer quotes the source and links back to it.</p>}
       {state !== "ready" && <div className={styles.message} role="status">
         {state === "checking" ? "Checking chat availability…" : <>
           {state === "busy" ? "Chat has reached its limit. Try later." : "Live chat unavailable."}{" "}
@@ -97,7 +103,7 @@ export function AskMalay() {
         </>}
       </div>}
       {state === "ready" && <>
-      <p id="ask-mode" className={styles.privacy}>When you press Send, Inception receives your question, public facts and the previous source IDs. It may retain them. Don’t include private details.</p>
+      <p id="ask-mode" className={styles.privacy}>Send shares your question, public facts and prior source IDs with {providers}. Providers may retain them. Don’t include private details.</p>
       <form onSubmit={submit} className={styles.form} aria-busy={running}>
         <label htmlFor="malay-question" className="sr-only">Ask about Malay or his projects</label>
         <input ref={field} id="malay-question" type="text" value={question} maxLength={maxQuestion} readOnly={running}
@@ -144,7 +150,7 @@ export function AskMalay() {
                   {answer.attempts.map((a,index) => <li key={index} data-ok={a.ok}>
                     <span aria-hidden="true" className={styles.number}>0{index + 1}</span>
                     <span className={styles.provider}><strong>{a.provider}</strong> <span className={styles.model}>{a.model}</span></span>
-                    <span className={a.ok ? styles.served : styles.failed}>{a.ok ? "Served" : [a.status, a.reason === "ratelimit" ? "Rate limit" : a.reason || "Failed"].filter(Boolean).join(" · ")}</span>
+                    <span className={a.ok ? styles.served : styles.failed}>{a.ok ? (answer.fallback ? "Fallback served" : "Served") : [a.status, a.reason === "ratelimit" ? "Rate limit" : a.reason || "Failed"].filter(Boolean).join(" · ")}</span>
                   </li>)}
                 </ol>
               </div>

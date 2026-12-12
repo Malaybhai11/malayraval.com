@@ -43,8 +43,7 @@ revert the bad commit on `main` and let Cloudflare build the revert.
 The public Ask panel is live-only. It checks the same-origin Worker before
 showing a form. While disabled or limited, it displays links instead of a
 local answer. Selecting a sample only fills the field. Pressing Send passes
-one question, reviewed facts and up to two previous source IDs to Inception
-Mercury 3 via KeyKing. This is semantic source selection: the model returns
+one question, reviewed facts and up to two previous source IDs to the named providers via KeyKing. This is semantic source selection: the model returns
 only IDs, and the browser displays reviewed excerpts with source links.
 A four-turn transcript stays in page memory and Clear chat removes it.
 No previous question text goes to the API. The provider may retain requests.
@@ -64,16 +63,19 @@ The optional `wrangler.ask.jsonc` is NOT used by the production deploy command.
 Keep it that way unless separately approved. Do not run an ad-hoc deploy.
 
 1. Rotate any previously exposed credentials. Use dedicated, project-scoped
-   Inception credentials; restrict allowed models, hard provider budgets and rate
+   provider credentials; restrict allowed models, hard provider budgets and rate
    limits. A spending alert is not a hard cap. If you cannot enforce the approved
    limits, leave live operation off. Check provider data retention and your
    Cloudflare plan, CPU limits and spending controls. A vault format check
    cannot verify financial limits or whether provider credentials work.
-2. In KeyKing export a vault with an **Inception** key. Prefer a dedicated
-   vault. Only the first eligible Inception key in vault order is used, wrapped
-   in a fresh request-local encrypted SDK vault. One tier, one key, one
-   attempt; no automatic rotation or fallback to a second credential.
-   Use a unique random
+2. Use the existing owner-approved encrypted KeyKing vault. The `cited-v2`
+   routing policy uses one Groq (GPT-OSS 20B) and/or one
+   Gemini (3.1 Flash-Lite) credential. The first eligible key in vault order is used per named
+   provider. Keys are never rotated on errors or across requests.
+   With no eligible alternatives, Inception is disabled unless the owner
+   explicitly approves a funded, 1-based Inception-only slot. This route
+   expires on December 28, 2026 UTC. Never select a series of slots to
+   work around billing errors. Use a unique random
    password and store it in a password manager. Use the exact nonempty vault
    passphrase (up to 1,024 characters). No trimming, padding or minimum length
    beyond the nonempty check. The deployed SDK still has to decrypt the vault.
@@ -120,7 +122,7 @@ does not authorize public use.
 
 The optional profile defaults to off. Confirm a successful real owner test
 and explicit approval before activating. For a short app-limited pilot only,
-set ASK_LIMITED_PILOT to `mercury-3,25/day,250/month`, leave the provider
+set ASK_LIMITED_PILOT to `cited-v2,25/day,250/month`, leave the provider
 spend-cap flag set to `no`, set ASK_ENABLED to `yes`, choose an explicit
 UTC expiry within **48 hours**, and retain all app counters. Across an
 arbitrary 48-hour window the pilot can span 3 UTC days (at most 75 requests).
@@ -131,16 +133,16 @@ migration, then verify 503 for GET and POST and public asset availability.
 Only for an independently approved longer public window with hard external
 caps and no probe or pilot fields: `ASK_ENABLED=yes`,
 `ASK_PROVIDER_SPEND_CAP_CONFIRMED=yes`, `ASK_APPROVED_UNTIL` as UTC
-YYYY-MM-DDTHH:mm:ssZ within 31 days, `ASK_INCEPTION_MODEL=mercury-3`. Readiness
+YYYY-MM-DDTHH:mm:ssZ within 31 days, `ASK_ROUTE_POLICY=cited-v2`. Readiness
 requires valid configuration, a decryptable scoped vault and remaining quota.
-The visitor must press Send. Queries go only to Inception.
+The visitor must press Send. The readiness response names eligible providers; no hidden local fallback.
 The provider may retain these requests. The model selects at most two source IDs;
 the UI renders reviewed text and citations only. No tools, arbitrary URLs,
 model-generated prose, raw errors or reasoning are shown. No app prompt logs.
 
 Limits: 220 characters, 1,024 body bytes, 4,096 bytes for the prepared SDK
-payload, one non-streaming SDK attempt,
-96 output tokens, instant reasoning mode, 4 seconds per attempt,
+payload, up to two non-streaming SDK attempts (one per provider),
+96 output tokens per attempt, 4 seconds per attempt,
 8.5 seconds overall SDK timeout, 9-second abort and 11.5-second client timeout.
 The edge gates are approximate (3 per IP and 15 per location per minute per
 request category); the shared object atomically reserves at most 25 questions
