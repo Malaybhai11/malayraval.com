@@ -45,7 +45,7 @@ approval variables under the Worker's Variables and Secrets settings.
 `keep_vars` preserves those variables across code deploys, and the Worker
 checks the approval deadline on each request.
 The separate KeyKing signal tracer is an offline simulation with mock providers.
-The desk handles greetings and general opinions locally. If live chat fails,
+The desk handles greetings and terminal commands locally. Mercury selects published facts for questions and writes short original replies to playful jabs. If live chat fails,
 it can surface a matching excerpt from the public portfolio.
 
 Only with explicit owner approval and all gates satisfied can worker/ask.ts

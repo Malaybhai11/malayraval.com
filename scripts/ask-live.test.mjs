@@ -139,7 +139,12 @@ test("Mercury uses its own pilot, credentials and validated sources", async () =
     assert.deepEqual(answer.attempts,[{provider:"Mercury",model:"mercury-3",ok:true}]);
     assert.equal((await f.request("Bad citation")).status,503);
     assert.equal((await f.request("HTTP 401")).status,503);
-    assert.equal(f.calls.length,3);
+    const joke = await (await f.request("roast me")).json();
+    assert.equal(joke.outcome, "banter");
+    assert.equal(joke.text, "Fixture punchline");
+    assert.deepEqual(joke.ids, []);
+    assert.equal((await f.request("roast unsafe")).status,503);
+    assert.equal(f.calls.length,5);
     assert.ok(f.calls.every(call=>call.request && call.body));
   } finally { await f.dispose(); }
 });

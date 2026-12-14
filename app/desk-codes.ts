@@ -23,11 +23,6 @@ const commands = new Map<string, string>([
   ["pwd", "/home/malay/just-a-quick-redesign/final/final-v2/actually-final"],
   ["418", "I’m a teapot. Malay asked for coffee. We’re working through it."],
   ["404", "Weekend not found. Last seen just before Friday’s deploy."],
-  ["roast frontend devs", "Your button has 14 states. One day, one of them will submit the form."],
-  ["roast backend devs", "The API returns 200 with { \"success\": false }. A little optimism never hurt anyone."],
-  ["roast full stack devs", "You can finally blame both sides of the application without leaving your chair."],
-  ["roast devs", "You spent six hours automating a five-minute task. At this rate it pays for itself in 2032.\n\nPick a side: roast frontend devs or roast backend devs."],
-  ["roast me", "You found a working keyboard on a portfolio and immediately asked a monitor for emotional damage. Try git blame."],
 ]);
 
 export function terminalReply(question: string) {
@@ -35,6 +30,5 @@ export function terminalReply(question: string) {
   if (/^(?:easter eggs?|secret codes?|up up down down left right left right b a|↑↑↓↓←→←→ba)$/.test(command)) {
     return "There’s more in this desk than meets the eye. Start with ls -a.";
   }
-  if (/^roast (?:the )?(?:devs?|developers?|programmers?|coders?)$/.test(command)) return commands.get("roast devs");
   return commands.get(command);
 }

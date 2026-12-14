@@ -33,12 +33,16 @@ export async function fixture({overrides={},edgeLimit=100,useLegacy=false}={}) {
         calls.push({
           request:req.method === "POST" && req.headers.get("authorization") === "Bearer " + overrides.ASK_MERCURY_API_KEY
             && !req.headers.has("x-goog-api-key"),
-          body:data.model === "mercury-3" && data.reasoning_effort === "instant" && data.max_tokens === 64
+          body:data.model === "mercury-3" && data.reasoning_effort === "instant" && data.max_tokens === 192
             && data.response_format.json_schema.schema.properties.id.enum.includes("bio")
             && data.messages.length === 2 && data.messages[0].content.includes("Jamnagar"),
         });
         if (question === "HTTP 401") return Response.json({}, {status:401});
-        const reply = {id:question === "Bad citation" ? "alien" : "bio"};
+        const reply = {id:question === "Bad citation" ? "alien" : "bio", joke:""};
+        if (question.startsWith("roast")) {
+          reply.id = "banter";
+          reply.joke = question === "roast unsafe" ? "<script>" : "Fixture punchline";
+        }
         return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(reply)}}]});
       }
       const q = data.contents?.[0].parts?.[0].text;
