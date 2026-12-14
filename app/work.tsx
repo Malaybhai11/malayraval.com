@@ -57,7 +57,7 @@ export function Work() {
   return (
     <>
       <div className="section-title work-title">
-        <h2 id="work-heading">Selected work</h2>
+        <h2 id="work-heading">Case studies</h2>
         <div className="filters" role="group" aria-label="Filter projects">
           {categories.map((category) => (
             <button type="button" key={category} onClick={() => setSelected(category)} aria-pressed={selected === category}>

@@ -6,6 +6,8 @@ const home = content("index.html");
 assert.match(home, /<h1[^>]*>Malay Raval<\/h1>/);
 assert.match(home, /explain a payslip/);
 assert.match(home, /Ask my desk\./);
+assert.match(home, /Software developer.*Founder of Ledgion/);
+assert.match(home, /href="#projects">See case studies/);
 assert.ok(home.includes("/fonts/nunito-sans-latin.woff2"));
 const nunito = readFileSync("out/fonts/nunito-sans-latin.woff2");
 assert.equal(nunito.subarray(0, 4).toString(), "wOF2");
@@ -43,7 +45,10 @@ assert.equal((home.match(/class="link-preview-card"/g) || []).length, 3);
 assert.equal((home.match(/class="close-up close-up-[a-z-]+"/g) || []).length, slugs.length);
 for (const slug of slugs) {
   assert.ok(home.includes("/projects/" + slug + "/"), "Missing project link: " + slug);
-  assert.match(content("projects/" + slug + "/index.html"), /What I built/);
+  const study = content("projects/" + slug + "/index.html");
+  for (const section of ["The problem", "My role", "Design decision", "study-crop", "What shipped"]) {
+    assert.ok(study.includes(section), slug + " missing " + section);
+  }
   const asset = "/project-screens/" + slug + ".webp";
   assert.ok(home.includes(asset), "Missing project card screenshot: " + slug);
   assert.ok(content("projects/" + slug + "/index.html").includes('href="' + asset + '"'));

@@ -538,7 +538,7 @@ html:has(.desk-zoom[open]) { overflow: hidden; }
   .desk-scrawl svg { margin-left: 18%; width: 70%; transform: rotate(30deg); }
   .folio .desk-badge { top: -9%; left: auto; right: -1%; font-size: .77rem; padding: 4px 4px 4px 10px; }
   .desk-badge span { width: 29px; height: 29px; }
-  .desk-lead { font-size: 9.5vw; }
+  .desk-lead { font-size: 7.45vw; text-wrap: balance; }
   .desk-keys { width: 99%; margin-top: -13.5%; transform: none; gap: 4px; padding: 6px 3px; }
   .desk-keys > div { gap: 2px; }
   .desk-keys button { height: max(25px, 7cqw); }
@@ -571,7 +571,7 @@ html:has(.desk-zoom[open]) { overflow: hidden; }
 }
 @media (min-width: 741px) and (max-height: 800px) {
   .desk-intro { padding-top: 1.25rem; }
-  .desk-stage { width: min(68%, max(397px, 54svh)); }
+  .desk-stage { width: min(68%, max(360px, 53svh)); }
   .desk-caption { margin-top: .65rem; }
 }
 @media (max-width: 580px) and (max-height: 760px) {
@@ -617,3 +617,11 @@ html:has(.desk-zoom[open]) { overflow: hidden; }
 @keyframes desk-ink { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes desk-arrive { from { opacity: 0; translate: 0 22px; } to { opacity: 1; translate: 0; } }
 @keyframes desk-float { to { translate: var(--depart); opacity: .15; } }
+
+.desk-role { color: var(--accent); font-weight: 760; font-size: clamp(.82rem, 1.15vw, 1rem); margin-bottom: .65rem; }
+.desk-role span { margin-inline: .23em; }
+.desk-caption a { color: var(--accent); font-weight: 760; white-space: nowrap; text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 600px) {
+  .desk-caption a { display: block; padding-block: .35rem; }
+  .desk-caption { text-wrap: balance; }
+}

@@ -29,7 +29,7 @@ export default function AboutPage() {
       <header className="detail-header">
         <p className="eyebrow">About</p>
         <h1>Malay Raval</h1>
-        <p className="intro">I’m a software developer from Jamnagar, India. I build business software at <a className="text-link" href="https://ledgion.in/">Ledgion</a> and work on open-source tools for developers.</p>
+        <p className="intro">I’m a software developer from Jamnagar, India. I founded <a className="text-link" href="https://ledgion.in/">Ledgion</a> to build software for HR teams and schools. I also work on open-source developer tools.</p>
         <div className="hero-actions" style={{marginTop:"1rem"}}>
           <Link className="primary" href="/labs/#ask-malay">Ask about my work →</Link>
         </div>

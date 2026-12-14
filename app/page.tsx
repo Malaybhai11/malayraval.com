@@ -17,8 +17,9 @@ export default function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(profilePage("/")) }} />
       <MailPill />
       <section className="desk-intro" aria-labelledby="name">
+        <p className="desk-role">Software developer <span>·</span> Founder of Ledgion</p>
         <p className="desk-lead">Want to know what I build?<br /><span>Ask my desk.</span></p>
-        <p className="desk-caption"><span>Type a question about my work, or a project name to open it.</span>
+        <p className="desk-caption"><span>I build developer tools and business software.{" "}<a href="#projects">See case studies ↓</a></span>
           <span id="desk-privacy">AI chat may retain questions. Leave out private details.</span></p>
         <div className="desk-stage">
           <Workstation />

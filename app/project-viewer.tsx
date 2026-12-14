@@ -117,7 +117,7 @@ export function ProjectViewer() {
         <div className="desk-slip desk-answer" key={selected.slug + "-answer"}>
           <strong>My approach</strong>
           <p>{selected.summary}</p>
-          <Link href={"/projects/" + selected.slug + "/"}>Open {selected.title} →</Link>
+          <Link href={"/projects/" + selected.slug + "/"} aria-label={`Read ${selected.title} case study`}>Read case study →</Link>
         </div>
       </div>
     </>

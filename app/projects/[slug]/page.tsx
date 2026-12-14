@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import { studies } from "../../case-studies";
 import { projects } from "../../data";
 import { ProjectLogo } from "../../project-logo";
 import { projectScreens, projectScreenPath } from "../../project-screens";
@@ -22,22 +23,41 @@ export default async function ProjectPage({params}: Props) {
   if (!p) notFound();
   const next=projects[(projects.indexOf(p)+1)%projects.length];
   const screen = projectScreens[p.slug];
+  const study = studies[p.slug];
+  const [x, y, width, height] = study.crop;
   return <main id="content" className="detail wrap">
-    <Link className="text-link breadcrumb" href="/#work">← All work</Link>
+    <Link className="text-link breadcrumb" href="/#projects">← All case studies</Link>
     <header className="detail-header">
-      <div><p className="eyebrow">{p.group} <span className="sep">/</span> {p.label}</p><h1>{p.title}</h1><p className="intro">{p.headline}</p></div>
+      <div><p className="eyebrow">Case study <span className="sep">/</span> {p.group}</p><h1>{p.title}</h1><p className="intro">{p.headline}</p></div>
       <ProjectLogo project={p} large />
     </header>
+    <div className="detail-body study-start">
+      <section><p className="eyebrow">01 / Context</p><h2>The problem</h2><p>{p.problem}</p></section>
+      <section><p className="eyebrow">02 / My role</p><h2>{study.role}</h2><p>{study.contribution}</p></section>
+    </div>
     <figure className="project-screen">
       <a className="project-screen-link" href={projectScreenPath(p.slug)} aria-label={`Open full-size ${p.title} screenshot`}>
         <Image src={projectScreenPath(p.slug)} width={screen.width} height={screen.height} alt={screen.alt} sizes="(max-width: 752px) 95vw, 704px" />
       </a>
       <figcaption>{screen.caption}</figcaption>
     </figure>
-    <div className="detail-body">
-      <section><p className="eyebrow">01 / CONTEXT</p><h2>The problem</h2><p>{p.problem}</p></section>
-      <section><p className="eyebrow">02 / APPROACH</p><h2>What I built</h2><p>{p.approach}</p></section>
-    </div>
+    <section className="study-focus">
+      <div>
+        <p className="eyebrow">03 / Design decision</p>
+        <h2>{study.decision}</h2>
+        <p>{study.rationale}</p>
+      </div>
+      <div className="study-crop" style={{aspectRatio: width / height}}>
+        <Image src={projectScreenPath(p.slug)} width={screen.width} height={screen.height} alt={study.detail}
+          style={{width: (screen.width / width * 100) + "%", left: (-x / width * 100) + "%", top: (-y / height * 100) + "%"}} />
+      </div>
+    </section>
+    <section className="study-result">
+      <p className="eyebrow">04 / Outcome</p>
+      <h2>What shipped</h2>
+      <p>{study.outcome}</p>
+      {study.proof && <a className="text-link" href={study.proof.href}>{study.proof.label} ↗</a>}
+    </section>
     <ul className="subjects" aria-label="Project topics">{p.subjects.map(subject=><li key={subject}>{subject}</li>)}</ul>
     <div className="hero-actions"><a className="primary" href={p.href}>{p.href.includes("github.com")?"View repository":"Visit project"} <span aria-hidden="true">↗</span></a>{"source" in p && <a className="text-link" href={p.source}>Source code ↗</a>}
       {p.slug === "keyking" && <>
