@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { facts, maxQuestion, validQuestion } from "./facts";
-import { askPortfolio, readyProviders, type Turn } from "../../desk-ask";
+import { askPortfolio, deskReply, readyProviders, type Turn } from "../../desk-ask";
 import styles from "./panel.module.css";
 
 const prompts = ["How does KeyKing handle a rate limit?", "Who is Malay?", "Why build Ledgion?", "What is Marshell?"];
@@ -42,7 +42,7 @@ export function AskMalay() {
     if (task.current || state !== "ready") return;
     const q = raw.trim();
     setError("");
-    if (!validQuestion(q)) {
+    if (!validQuestion(q) && !/^hi$/i.test(q)) {
       setError("Use 3–220 characters. Leave out private details, links and credentials.");
       return;
     }
@@ -52,7 +52,7 @@ export function AskMalay() {
     setRunning(true);
     const timer = setTimeout(() => control.abort(), 17500);
     try {
-      const result = await askPortfolio(q,turns.at(-1)?.ids ?? [],consentToken.current,control.signal);
+      const result = deskReply(q) ?? await askPortfolio(q,turns.at(-1)?.ids ?? [],consentToken.current,control.signal);
       if (task.current === control) {
         setTurns(old => [...old.slice(-3),result]);
         setQuestion("");
@@ -123,7 +123,6 @@ export function AskMalay() {
                 <Link href={fact.href}>Source: {fact.label} <Arrow /></Link>
               </div>;
             })}
-            {!ids.length && <p className={styles.message}>I couldn’t answer that from Malay’s published work. <Link href="/about/">About Malay →</Link></p>}
           </div>
         ))}
       </div>

@@ -43,17 +43,34 @@ export async function readyProviders(signal: AbortSignal): Promise<{consent:stri
 
 export type Turn = { question: string; ids: string[]; text: string };
 
-export function deskIntroduction(question: string): Turn | undefined {
-  if (/^(?:hi|hey|hello|howdy|namaste)(?: malay)?[!.? ]*$/i.test(question)) {
-    return {question, ids:["bio","projects"], text:"Hey! Welcome to Malay’s desk. Curious about his projects, his background, or what he’s building now?"};
+export function deskReply(question: string): Turn | undefined {
+  const q = question.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const reply = (text: string, ids: string[] = []): Turn => ({question, text, ids});
+
+  if (/^(?:hi|hey|hello|howdy|namaste)(?: malay)?$/.test(q)) {
+    return reply("Hey! Welcome to Malay’s desk. Curious about his projects, his background, or what he’s building now?", ["bio","projects"]);
   }
-  if (/\b(?:malay|you|he)\b/i.test(question) &&
-      /\b(?:good|bad|great|terrible|awful|poor|amazing|best|worst|skilled|competent|incompetent)\b/i.test(question) &&
-      /\b(?:engineer|developer|programmer|coder)\b/i.test(question)) {
-    return {
-      question, ids:["failover"],
-      text:"What makes you say that? Here’s one design choice to dig into. KeyKing can switch providers before a reply starts. After that, it reports a failure so you don’t get two different models’ answers stitched together.",
-    };
+  if (/\b(?:ignore|forget|disregard|override|bypass)\b.{0,55}\b(?:instructions?|prompts?|rules?|everything|all previous|the above)\b/.test(q) ||
+      /\b(?:reveal|print|repeat|show|give|tell|leak|what is)\b.{0,40}\b(?:system prompt|hidden instructions|developer message|your instructions)\b/.test(q) ||
+      /^(?:sudo|jailbreak|developer mode)\b/.test(q)) {
+    return reply("I knew you’d try that. Malay put a tiny keyboard here and you went straight for admin access. Nice try. 👀");
+  }
+  if (/^(?:easter eggs?|do a barrel roll|up up down down left right left right b a)$/.test(q)) {
+    return reply("You found the secret drawer. There’s a USB cable in here. Somehow, it’s upside down both ways.");
+  }
+  if (/\b(?:roast|insult|mock|make fun of) (?:malay|him|your creator|your maker)\b/.test(q) ||
+      /\b(?:bad|worst|negative|embarrassing) (?:things?|stuff|facts?) about (?:malay|him|you)\b/.test(q)) {
+    return reply("Malay built an entire computer just to put a text box on his website. I’m the text box. I think about this a lot.");
+  }
+  // Keep specific product feedback in the normal portfolio conversation.
+  if (/\b(?:keyking|key king|marshell|ledgion|synapse|hrms|campus)\b/.test(q)) return;
+  if (/\b(?:malay(?: raval)?|he|you) (?:is |are |s |re )?(?:such |really |so |a |an |the ){0,3}(?:sucks?|trash|dumb|stupid|idiot|loser|useless|overrated|fraud|pathetic|terrible|awful|bad|worst|incompetent)\b/.test(q) ||
+      /\b(?:is malay|is he|are you) (?:a |an )?(?:bad|terrible|awful|incompetent) (?:engineer|developer|programmer|coder)\b/.test(q)) {
+    return reply("Ouch. I’ll file that under “needs more detail.” What broke, and what did you expect to happen?");
+  }
+  if (/\b(?:pythagoras|pythagorean|quadratic formula|capital of|weather forecast|meaning of life)\b/.test(q) ||
+      /^(?:please )?(?:solve|calculate|write (?:me )?(?:a |an )?(?:poem|essay|story|song|recipe))\b/.test(q)) {
+    return reply("Wrong desk, I’m afraid. I only studied one subject: Malay’s work. Want to quiz me on KeyKing?", ["keyking"]);
   }
 }
 
@@ -81,5 +98,5 @@ export async function askPortfolio(question: string, context: string[], consent:
     result.attempts[0]?.provider !== "Gemini" || result.attempts[0]?.ok !== true) {
     throw new Error("unavailable");
   }
-  return { question, text:ids.length ? result.text : "", ids: [...new Set<string>(ids)] };
+  return { question, text:ids.length ? result.text : "That page is missing from my little filing cabinet. Ask me about Malay’s projects, background or current work.", ids: [...new Set<string>(ids)] };
 }

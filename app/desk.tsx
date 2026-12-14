@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { email, projects } from "./data";
-import { askPortfolio, deskIntroduction, destinationFor, readyProviders, relatedReading, shortcuts, type Turn } from "./desk-ask";
+import { askPortfolio, deskReply, destinationFor, readyProviders, relatedReading, shortcuts, type Turn } from "./desk-ask";
 import { facts, maxQuestion as limit, validQuestion } from "./labs/ask/facts";
 import { ProjectLogo } from "./project-logo";
 
@@ -242,8 +242,8 @@ export function Workstation() {
       composer.current?.focus();
       return;
     }
-    const introduction = deskIntroduction(question);
-    if (introduction) return showAnswer(introduction);
+    const reply = deskReply(question);
+    if (reply) return showAnswer(reply);
     const control = new AbortController();
     pending.current = control;
     let timer = window.setTimeout(() => control.abort(), 5000);
@@ -396,15 +396,15 @@ export function Workstation() {
               {mode === "failed" && <p>Couldn’t get an answer. Try sending again.</p>}
               {mode === "answer" && turn && <article key={offset}>
                 <p className="desk-prompt">{turn.question}</p>
-                {turn.ids.length ? <>
-                  <p>{turn.text}</p>
+                <p>{turn.text}</p>
+                {turn.ids.length > 0 && (
                   <div className="desk-sources">
                     {turn.ids.map(id => {
                       const fact = facts.find(item => item.id === id)!;
                       return <a key={id} href={fact.href}>{fact.label} ↗</a>;
                     })}
                   </div>
-                </> : <p>I don’t have enough information to answer that. Try asking how <a href="/projects/keyking/">KeyKing</a> handles failures or what Malay is <a href="/now/">working on now</a>.</p>}
+                )}
               </article>}
             </div>
             {mode === "answer" && turns.length > 1 && <div className="desk-history">
