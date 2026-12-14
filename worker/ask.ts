@@ -1,6 +1,7 @@
 import { generate, googleKey, models } from "./generate";
 import { facts, validQuestion } from "../app/labs/ask/facts";
 import { issueConsent, verifyConsent } from "./consent";
+import { expandedPilot } from "./budget";
 export { AskBudget } from "./budget";
 
 type RateGate = { limit: (input: {key: string}) => Promise<{success: boolean}> };
@@ -70,7 +71,8 @@ export default {
     const until = Date.parse(env.ASK_APPROVED_UNTIL ?? "");
     const policy = env.ASK_ROUTE_POLICY;
     if (policy !== "gemini-direct-v1" && policy !== "mercury-direct-v1") return unavailable();
-    const pilot = env.ASK_LIMITED_PILOT === policy + ",25/day,250/month" &&
+    const pilot = (env.ASK_LIMITED_PILOT === policy + ",25/day,250/month" ||
+      (policy === "mercury-direct-v1" && env.ASK_LIMITED_PILOT === expandedPilot)) &&
       env.ASK_PROVIDER_SPEND_CAP_CONFIRMED === "no" && until - now <= 2 * 86400000;
     if (!ip || env.ASK_ENABLED !== "yes" ||
         !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(env.ASK_APPROVED_UNTIL ?? "") ||

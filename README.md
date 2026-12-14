@@ -45,8 +45,7 @@ approval variables under the Worker's Variables and Secrets settings.
 `keep_vars` preserves those variables across code deploys, and the Worker
 checks the approval deadline on each request.
 The separate KeyKing signal tracer is an offline simulation with mock providers.
-The desk handles greetings and terminal commands locally. Mercury selects published facts for questions and writes short original replies to playful jabs. If live chat fails,
-it can surface a matching excerpt from the public portfolio.
+The desk handles greetings and terminal commands locally. Mercury selects published facts for questions and writes short original replies to playful jabs. If chat fails, the desk shows the error and keeps the draft for retry.
 
 Only with explicit owner approval and all gates satisfied can worker/ask.ts
 make one server-side request to Mercury 3 or Gemini 3.8 Flash.
@@ -72,7 +71,8 @@ these; never send sensitive data. No previous prompt text or app chat logs.
   the policy followed by `,25/day,250/month` and cap confirmation no) is eligible.
   An app quota is not a financial cap. No approval is implied by this code.
 - Keep both edge gates (3/visitor and 15/location per minute per operation),
-  existing singleton/migration, and 25 questions/day, 250/month UTC budget.
+  existing singleton/migration, and 250 questions/month UTC budget. The daily limit is 25 unless the owner
+  authorizes the Mercury pilot with `mercury-direct-v1,100/day,250/month`.
   The same transaction reserves one question and one upstream call, failures
   included. Readiness checks never invoke either provider. No prompts, IPs or
   credentials are passed to the global counter. Do not reset reservations.

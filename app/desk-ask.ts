@@ -63,18 +63,8 @@ export function deskReply(question: string): Turn | undefined {
   }
   if (/\b(?:pythagoras|pythagorean|quadratic formula|capital of|weather forecast|meaning of life)\b/.test(q) ||
       /^(?:please )?(?:solve|calculate|write (?:me )?(?:a |an )?(?:poem|essay|story|song|recipe))\b/.test(q)) {
-    return reply("Wrong desk, I’m afraid. I only studied one subject: Malay’s work. Want to quiz me on KeyKing?", ["keyking"]);
+    return reply("Wrong desk, I’m afraid. I only studied Malay’s work. I don’t have an answer for that.");
   }
-}
-
-export function relatedReading(question: string): Turn | undefined {
-  const words = new Set(question.toLowerCase().match(/[a-z0-9]+/g));
-  const matches = facts.map(fact => ({
-    fact, score: fact.tags.split(" ").filter(tag => words.has(tag)).length + Number(words.has(fact.id)),
-  })).sort((a,b) => b.score - a.score);
-  const best = matches[0];
-  if (!best.score || best.score === matches[1].score) return;
-  return {question, ids:[best.fact.id], text:"From the portfolio — " + best.fact.text};
 }
 
 export async function askPortfolio(question: string, context: string[], consent:string, signal: AbortSignal): Promise<Turn> {
@@ -92,5 +82,5 @@ export async function askPortfolio(question: string, context: string[], consent:
     !["Gemini","Mercury"].includes(result.attempts[0]?.provider) || result.attempts[0]?.ok !== true) {
     throw new Error("unavailable");
   }
-  return { question, text:ids.length || banter ? result.text : "That page is missing from my little filing cabinet. Ask me about Malay’s projects, background or current work.", ids: [...new Set<string>(ids)] };
+  return { question, text:ids.length || banter ? result.text : "I don’t know. I couldn’t find that in Malay’s published work.", ids: [...new Set<string>(ids)] };
 }

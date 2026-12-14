@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { email, projects } from "./data";
-import { askPortfolio, deskReply, destinationFor, readyProviders, relatedReading, shortcuts, type Turn } from "./desk-ask";
+import { askPortfolio, deskReply, destinationFor, readyProviders, shortcuts, type Turn } from "./desk-ask";
 import { facts, maxQuestion as limit, validQuestion } from "./labs/ask/facts";
 import { ProjectLogo } from "./project-logo";
 
@@ -265,8 +265,6 @@ export function Workstation() {
       if (pending.current !== control) return;
       const connected = Boolean(consentToken.current);
       consentToken.current = "";
-      const reading = relatedReading(question);
-      if (reading) return showAnswer(reading);
       setMode(error instanceof Error && error.message === "limit" ? "limited" : connected ? "failed" : "closed");
     } finally {
       clearTimeout(timer);
@@ -394,9 +392,9 @@ export function Workstation() {
                 <p className="desk-prompt">{question}</p>
                 <p className="desk-thinking">Looking through Malay’s work<span>•••</span></p>
               </>}
-              {mode === "closed" && <p>Chat is offline. <a href="/about/">About Malay ↗</a></p>}
-              {mode === "limited" && <p>Chat limit reached. Try again later.</p>}
-              {mode === "failed" && <p>Couldn’t get an answer. Try sending again.</p>}
+              {mode === "closed" && <p>I can’t reach the chat service right now. Try again later.</p>}
+              {mode === "limited" && <p>I can’t answer right now. The chat limit has been reached. Try again later.</p>}
+              {mode === "failed" && <p>I couldn’t get a reply this time. Please try again.</p>}
               {mode === "answer" && turn && <article key={turn.question} className={turn.terminal ? "desk-terminal" : undefined}>
                 <p className="desk-prompt">{turn.question}</p>
                 <p>{turn.text}</p>

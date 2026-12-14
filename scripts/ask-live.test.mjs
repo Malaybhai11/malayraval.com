@@ -148,3 +148,21 @@ test("Mercury uses its own pilot, credentials and validated sources", async () =
     assert.ok(f.calls.every(call=>call.request && call.body));
   } finally { await f.dispose(); }
 });
+
+test("the expanded Mercury pilot stops at 100 reservations", async () => {
+  const f = await fixture({edgeLimit:150, overrides:{
+    ASK_ROUTE_POLICY:"mercury-direct-v1", ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no",
+    ASK_LIMITED_PILOT:"mercury-direct-v1,100/day,250/month", ASK_MERCURY_API_KEY:"sk_"+"b".repeat(64),
+  }});
+  try {
+    await f.request();
+    const statuses = await Promise.all(Array.from({length:102}, async () => {
+      const response = await f.request("Who is Malay?");
+      await response.text();
+      return response.status;
+    }));
+    assert.equal(statuses.filter(status => status === 200).length,100);
+    assert.equal(statuses.filter(status => status === 429).length,2);
+    assert.equal(f.calls.length,100);
+  } finally { await f.dispose(); }
+});

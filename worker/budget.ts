@@ -4,9 +4,14 @@ interface Counter {
   sql: { exec(statement: string, ...args: string[]): Iterable<{ count: number }> };
   transactionSync<T>(fn: () => T): T;
 }
+export const expandedPilot = "mercury-direct-v1,100/day,250/month";
+
 export class AskBudget {
+  private readonly dailyLimit: number;
   private readonly store: Counter;
-  constructor(state: { storage: Counter }) {
+  constructor(state: { storage: Counter }, env: { ASK_LIMITED_PILOT?: string; ASK_ROUTE_POLICY?: string; ASK_PROVIDER_SPEND_CAP_CONFIRMED?: string }) {
+    this.dailyLimit = env.ASK_ROUTE_POLICY === "mercury-direct-v1" &&
+      env.ASK_PROVIDER_SPEND_CAP_CONFIRMED === "no" && env.ASK_LIMITED_PILOT === expandedPilot ? 100 : 25;
     this.store = state.storage;
     this.store.sql.exec("CREATE TABLE IF NOT EXISTS quota (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL)");
   }
@@ -16,7 +21,7 @@ export class AskBudget {
       return new Response(null, {status:405});
     }
     const date = new Date().toISOString();
-    const buckets = [[date.slice(0, 10),25],[date.slice(0,7),250]] as const;
+    const buckets = [[date.slice(0, 10),this.dailyLimit],[date.slice(0,7),250]] as const;
     const sql = this.store.sql;
     const count = (key:string) => [...sql.exec("SELECT count FROM quota WHERE bucket = ?",key)][0]?.count ?? 0;
     const add = (key:string) => sql.exec("INSERT INTO quota VALUES (?, 1) ON CONFLICT(bucket) DO UPDATE SET count = count + 1",key);
