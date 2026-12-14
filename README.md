@@ -45,7 +45,7 @@ approval variables under the Worker's Variables and Secrets settings.
 `keep_vars` preserves those variables across code deploys, and the Worker
 checks the approval deadline on each request.
 The separate KeyKing signal tracer is an offline simulation with mock providers.
-The desk handles greetings and terminal commands locally. Mercury selects published facts for questions and writes short original replies to playful jabs. If chat fails, the desk shows the error and keeps the draft for retry.
+The desk handles greetings and terminal commands locally. Mercury writes answers grounded in portfolio pages and a reviewed snapshot of public repositories and merged contributions in `app/labs/ask/github.ts`. Refresh that file when projects change. Complaints take priority over playful banter. If chat fails, the desk shows the error and keeps the draft for retry.
 
 Only with explicit owner approval and all gates satisfied can worker/ask.ts
 make one server-side request to Mercury 3 or Gemini 3.8 Flash.

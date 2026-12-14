@@ -237,7 +237,7 @@ export function Workstation() {
 
   async function request() {
     if (pending.current) return;
-    const reply = deskReply(question);
+    const reply = deskReply(question, turn);
     if (reply?.terminal) return showAnswer(reply);
     if (!validQuestion(question) && !/^hi$/i.test(question)) {
       setInvalid(true);

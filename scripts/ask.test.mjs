@@ -28,6 +28,14 @@ test("the desk handles playful detours locally and leaves specific feedback for 
   assert.equal(deskReply("How does KeyKing handle bad responses?"), undefined);
   assert.equal(deskReply("What are Malay’s weaknesses as an engineer?"), undefined);
 });
+test("a frustrated follow-up gets an apology and the design question gets answered", () => {
+  const previous = {question:"is malay a good designer", text:"I don’t know.", ids:[]};
+  const answer = deskReply("this is wrecking you dont know then why are you here", previous);
+  assert.match(answer.text, /^Sorry/);
+  assert.ok(answer.ids.includes("design"));
+  assert.equal(deskReply("Is Malay a good designer?"), undefined);
+});
+
 const pass={limit:async()=>({success:true})};
 const env={ASK_CONSENT_KEY:"a".repeat(64),ASK_ENABLED:"yes",ASK_PROVIDER_SPEND_CAP_CONFIRMED:"yes",
   ASK_ROUTE_POLICY:"gemini-direct-v1",ASK_GEMINI_API_KEY:"AQ."+"mock.".repeat(4),

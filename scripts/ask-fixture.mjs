@@ -33,15 +33,19 @@ export async function fixture({overrides={},edgeLimit=100,useLegacy=false}={}) {
         calls.push({
           request:req.method === "POST" && req.headers.get("authorization") === "Bearer " + overrides.ASK_MERCURY_API_KEY
             && !req.headers.has("x-goog-api-key"),
-          body:data.model === "mercury-3" && data.reasoning_effort === "instant" && data.max_tokens === 192
+          body:data.model === "mercury-3" && data.reasoning_effort === "instant" && data.max_tokens === 320
             && data.response_format.json_schema.schema.properties.id.enum.includes("bio")
             && data.messages.length === 2 && data.messages[0].content.includes("Jamnagar"),
         });
         if (question === "HTTP 401") return Response.json({}, {status:401});
-        const reply = {id:question === "Bad citation" ? "alien" : "bio", joke:""};
+        const reply = {id:question === "Bad citation" ? "alien" : "bio", text:""};
+        if (question === "Is Malay a good designer?") {
+          reply.id = "theme";
+          reply.text = "Absolutely. Kana Dojo merged his Mountain Onsen theme.";
+        }
         if (question.startsWith("roast")) {
           reply.id = "banter";
-          reply.joke = question === "roast unsafe" ? "<script>" : "Fixture punchline";
+          reply.text = question === "roast unsafe" ? "<script>" : "Fixture punchline";
         }
         return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(reply)}}]});
       }
@@ -53,7 +57,7 @@ export async function fixture({overrides={},edgeLimit=100,useLegacy=false}={}) {
         body:config?.maxOutputTokens===320 && config?.candidateCount===1 && config?.thinkingConfig?.thinkingLevel==="LOW"
           && config?.responseMimeType==="application/json" && config?.responseJsonSchema?.properties.ids.items.enum.includes("bio")
           && data.contents.length===1 && data.contents[0].role==="user" && !data.tools && !data.model
-          && data.systemInstruction.parts[0].text.includes("Jamnagar") && Buffer.byteLength(JSON.stringify(data))<=4608,
+          && data.systemInstruction.parts[0].text.includes("Jamnagar") && Buffer.byteLength(JSON.stringify(data))<=16384,
       });
       if (q==="Slow answer") await new Promise(resolve=>setTimeout(resolve,4100));
       if (q==="Redirect") return new Response(null,{status:302,headers:{Location:"https://example.org/wrong-host"}});

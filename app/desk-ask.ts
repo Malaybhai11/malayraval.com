@@ -44,12 +44,19 @@ export async function readyProviders(signal: AbortSignal): Promise<{consent:stri
 
 export type Turn = { question: string; ids: string[]; text: string; terminal?: boolean };
 
-export function deskReply(question: string): Turn | undefined {
+export function deskReply(question: string, previous?: Turn): Turn | undefined {
   const output = terminalReply(question);
   if (output) return {question, text:output, ids:[], terminal:true};
   const q = question.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const reply = (text: string, ids: string[] = []): Turn => ({question, text, ids});
 
+  // Repair a missed answer before treating a frustrated follow-up as banter.
+  if (/\b(?:you (?:don t|dont|do not) (?:know|understand|get it)|why are you (?:even )?here|you missed (?:my|the) point|that (?:didn t|didnt|doesn t|doesnt) (?:help|answer)|you (?:didn t|didnt) answer)\b/.test(q)) {
+    if (previous && /\b(?:design(?:er|ing)?|ui|ux|visuals?)\b/i.test(previous.question)) {
+      return reply("Sorry, I missed the point. Yes, I think Malay has a terrific eye for interaction. You can navigate his portfolio on a miniature keyboard, and he made a pixel character swing from actual buttons on a webpage. He makes you want to touch the interface.", ["design","pet"]);
+    }
+    return reply("Sorry, I missed what you were asking. I’m here to help you explore Malay’s work. Which part should I take another look at?");
+  }
   if (/^(?:hi|hey|hello|howdy|namaste)(?: malay)?$/.test(q)) {
     return reply("Hey! Welcome to Malay’s desk. Curious about his projects, his background, or what he’s building now?", ["bio","projects"]);
   }
@@ -74,13 +81,13 @@ export async function askPortfolio(question: string, context: string[], consent:
   }));
   // Plain-text answer and local source links only. Never render model HTML.
   const ids = result?.ids;
-  const banter = result?.outcome === "banter";
+  const conversational = result?.outcome === "banter" || result?.outcome === "apology";
   if (!Array.isArray(ids) || ids.length > 3 || !ids.every(id => facts.some(f => f.id === id)) ||
-    (ids.length ? result.outcome !== "answer" : !banter && result.outcome !== "unknown") ||
-    ((ids.length > 0 || banter) && (typeof result.text !== "string" || !result.text.trim() || result.text.length > 700)) ||
+    (ids.length ? result.outcome !== "answer" : !conversational && result.outcome !== "unknown") ||
+    ((ids.length > 0 || conversational) && (typeof result.text !== "string" || !result.text.trim() || result.text.length > 700)) ||
     !Array.isArray(result.attempts) || result.attempts.length !== 1 ||
     !["Gemini","Mercury"].includes(result.attempts[0]?.provider) || result.attempts[0]?.ok !== true) {
     throw new Error("unavailable");
   }
-  return { question, text:ids.length || banter ? result.text : "I don’t know. I couldn’t find that in Malay’s published work.", ids: [...new Set<string>(ids)] };
+  return { question, text:ids.length || conversational ? result.text : "I don’t know. I couldn’t find that in Malay’s published work.", ids: [...new Set<string>(ids)] };
 }

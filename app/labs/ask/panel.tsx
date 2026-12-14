@@ -42,7 +42,7 @@ export function AskMalay() {
     if (task.current || state !== "ready") return;
     const q = raw.trim();
     setError("");
-    const reply = deskReply(q);
+    const reply = deskReply(q, turns.at(-1));
     if (!reply?.terminal && !validQuestion(q) && !/^hi$/i.test(q)) {
       setError("Use 3–220 characters. Leave out private details, links and credentials.");
       return;

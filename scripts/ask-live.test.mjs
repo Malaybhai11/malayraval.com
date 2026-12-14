@@ -144,7 +144,10 @@ test("Mercury uses its own pilot, credentials and validated sources", async () =
     assert.equal(joke.text, "Fixture punchline");
     assert.deepEqual(joke.ids, []);
     assert.equal((await f.request("roast unsafe")).status,503);
-    assert.equal(f.calls.length,5);
+    const design = await (await f.request("Is Malay a good designer?")).json();
+    assert.deepEqual(design.ids, ["theme"]);
+    assert.match(design.text, /Mountain Onsen/);
+    assert.equal(f.calls.length,6);
     assert.ok(f.calls.every(call=>call.request && call.body));
   } finally { await f.dispose(); }
 });
