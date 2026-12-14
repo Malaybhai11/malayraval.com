@@ -44,7 +44,33 @@ export async function readyProviders(signal: AbortSignal): Promise<{consent:stri
 
 export type Turn = { question: string; ids: string[]; text: string; terminal?: boolean };
 
-export function deskReply(question: string): Turn | undefined {
+const comebacks = [
+  "I tried to reproduce that roast. Works on your machine, apparently.",
+  "You typed that on a keyboard the guy you’re roasting built for you. At least give him a star for hospitality.",
+  "That roast has the same energy as a commit called “fix stuff”. What broke?",
+  "I’ve seen more heat from a laptop with one Chrome tab open.",
+  "I’ll put that in the backlog. Right under “make the tiny keyboard even tinier.”",
+];
+
+function comeback(q: string, recent: Turn[]): string | undefined {
+  // Match a jab aimed at a person, leaving negations and specific bug reports alone.
+  const statement = q.replace(/^(?:i think |i feel like |honestly |bro |lol |why |how come )+/, "");
+  const jab = statement.match(/^(?:is |are )?(?:malay(?: raval)?|he|you|u) (?:is |are |s |re |r )?(.+)$/)?.[1];
+  if (!jab) return;
+
+  const judgment = jab.replace(/^(?:(?:something|kinda|kind of|sort of|pretty|such|really|so|very|absolutely|just|a|an|the|total|literally|fucking) )+/, "");
+  if (!/^(?:sucks?|trash|garbage|dumb|stupid|idiot|loser|useless|overrated|fraud|pathetic|terrible|awful|bad|worst|incompetent|mid|clown|noob|lame|crap|can t code|cannot code|can t even code)(?: (?:at coding|at programming|engineer|developer|dev|programmer|coder|person|lol|lmao|bro|ever))*$/.test(judgment)) return;
+
+  const choices = [...comebacks];
+  if (jab.includes("something bad")) {
+    choices.unshift("“Something bad”? Incredible. You’ve managed to write a bug report with zero steps to reproduce and still make it personal.");
+  } else if (/\b(?:code|coding|programmer|engineer|dev|developer|coder)\b/.test(judgment)) {
+    choices.unshift("You came all the way to a developer’s portfolio to call him bad at coding. On a tiny computer he coded. I’ll give you a second.");
+  }
+  return choices.find(line => !recent.some(turn => turn.text === line));
+}
+
+export function deskReply(question: string, recent: Turn[] = []): Turn | undefined {
   const output = terminalReply(question);
   if (output) return {question, text:output, ids:[], terminal:true};
   const q = question.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -67,10 +93,8 @@ export function deskReply(question: string): Turn | undefined {
   }
   // Keep specific product feedback in the normal portfolio conversation.
   if (/\b(?:keyking|key king|marshell|ledgion|synapse|hrms|campus)\b/.test(q)) return;
-  if (/\b(?:malay(?: raval)?|he|you) (?:is |are |s |re )?(?:such |really |so |a |an |the ){0,3}(?:sucks?|trash|dumb|stupid|idiot|loser|useless|overrated|fraud|pathetic|terrible|awful|bad|worst|incompetent)\b/.test(q) ||
-      /\b(?:is malay|is he|are you) (?:a |an )?(?:bad|terrible|awful|incompetent) (?:engineer|developer|programmer|coder)\b/.test(q)) {
-    return reply("Ouch. I’ll file that under “needs more detail.” What broke, and what did you expect to happen?");
-  }
+  const roast = comeback(q, recent);
+  if (roast) return reply(roast);
   if (/\b(?:pythagoras|pythagorean|quadratic formula|capital of|weather forecast|meaning of life)\b/.test(q) ||
       /^(?:please )?(?:solve|calculate|write (?:me )?(?:a |an )?(?:poem|essay|story|song|recipe))\b/.test(q)) {
     return reply("Wrong desk, I’m afraid. I only studied one subject: Malay’s work. Want to quiz me on KeyKing?", ["keyking"]);

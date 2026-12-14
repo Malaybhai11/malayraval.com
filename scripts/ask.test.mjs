@@ -16,7 +16,14 @@ test("the desk handles playful detours locally and leaves specific feedback for 
   assert.match(trick.text, /knew you’d try/);
   assert.deepEqual(trick.ids, []);
   assert.match(deskReply("Roast Malay").text, /text box/);
-  assert.match(deskReply("Malay is a bad engineer").text, /What broke/);
+  assert.match(deskReply("Malay is a bad engineer").text, /tiny computer/);
+  const jab = deskReply("malay is something bad");
+  assert.match(jab.text, /zero steps to reproduce/);
+  assert.notEqual(deskReply("Malay is SOMETHING bad!", [jab]).text, jab.text);
+  assert.ok(deskReply("Why is Malay so overrated?"));
+  assert.ok(deskReply("He can't even code lol"));
+  assert.equal(deskReply("Malay is not a bad developer"), undefined);
+  assert.equal(deskReply("Malay is bad at handling errors in the chat"), undefined);
   assert.match(deskReply("Explain Pythagoras").text, /Wrong desk/);
   assert.match(deskReply("ls -a").text, /drawer/);
   assert.match(deskReply("sudo please").text, /ACCESS GRANTED/);
