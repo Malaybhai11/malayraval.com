@@ -1,4 +1,4 @@
-import { generate, googleKey, model } from "./gemini";
+import { generate, googleKey, models } from "./generate";
 import { facts, validQuestion } from "../app/labs/ask/facts";
 import { issueConsent, verifyConsent } from "./consent";
 export { AskBudget } from "./budget";
@@ -12,6 +12,7 @@ export interface Env {
   ASK_APPROVED_UNTIL?: string;
   ASK_ROUTE_POLICY?: string;
   ASK_GEMINI_API_KEY?: string;
+  ASK_MERCURY_API_KEY?: string;
   ASK_MERCURY_TEST_KEY?: string;
   ASK_CONSENT_KEY?: string;
   ASK_PER_VISITOR?: RateGate;
@@ -22,7 +23,7 @@ export interface Env {
 }
 
 const origin = "https://malayraval.com";
-const policy = "gemini-direct-v1";
+
 
 function json(data: unknown, status = 200) {
   return Response.json(data, {status, headers:{
@@ -67,16 +68,21 @@ export default {
     const ip = req.headers.get("CF-Connecting-IP");
     const now = Date.now();
     const until = Date.parse(env.ASK_APPROVED_UNTIL ?? "");
+    const policy = env.ASK_ROUTE_POLICY;
+    if (policy !== "gemini-direct-v1" && policy !== "mercury-direct-v1") return unavailable();
     const pilot = env.ASK_LIMITED_PILOT === policy + ",25/day,250/month" &&
       env.ASK_PROVIDER_SPEND_CAP_CONFIRMED === "no" && until - now <= 2 * 86400000;
-    if (!ip || env.ASK_ENABLED !== "yes" || env.ASK_ROUTE_POLICY !== policy ||
+    if (!ip || env.ASK_ENABLED !== "yes" ||
         !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(env.ASK_APPROVED_UNTIL ?? "") ||
         !(until > now && until - now <= 31 * 86400000) ||
         (!pilot && env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes") ||
         !env.ASK_CONSENT_KEY || !/^[a-f0-9]{64}$/.test(env.ASK_CONSENT_KEY) ||
         !env.ASK_PER_VISITOR || !env.ASK_PER_LOCATION || !env.ASK_GLOBAL_BUDGET) return unavailable();
     try {
-      const key = googleKey(env);
+      const provider = policy === "mercury-direct-v1" ? "Mercury" : "Gemini";
+      const model = models[provider];
+      const key = provider === "Mercury" ? env.ASK_MERCURY_API_KEY?.trim() : googleKey(env);
+      if (provider === "Mercury" && !/^sk_[a-zA-Z0-9_-]{16,508}$/.test(key ?? "")) return unavailable();
       if (!key) return unavailable();
       const group = check ? "readiness" : "question";
       if (!(await env.ASK_PER_VISITOR.limit({key:group + ":" + ip})).success) return limit();
@@ -95,14 +101,14 @@ export default {
       const slot = await budget.fetch(new Request("https://counter.internal/", {method:req.method}));
       if (slot.status === 429) return limit();
       if (slot.status !== 204 || Date.now() >= until || req.signal.aborted) return unavailable();
-      if (check) return json({ready:true, providers:["Gemini"], consent:await issueConsent(disclosure)});
+      if (check) return json({ready:true, providers:[provider], consent:await issueConsent(disclosure)});
       if (!input) return unavailable();
 
       const signal = AbortSignal.any([req.signal, AbortSignal.timeout(Math.min(15000, Math.max(0, until - Date.now())))]);
-      const answer = await generate(input.question, input.context, key, signal);
+      const answer = await generate(input.question, input.context, key, signal, provider);
       if (signal.aborted || Date.now() >= until) return unavailable();
       if (answer.outcome === "failed") return answer.status === 429 ? limit() : unavailable();
-      return json({...answer, attempts:[{provider:"Gemini", model, ok:true}]});
+      return json({...answer, attempts:[{provider, model, ok:true}]});
     } catch { return unavailable(); }
   },
 };

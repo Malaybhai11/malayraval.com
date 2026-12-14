@@ -262,6 +262,21 @@ html:has(.desk-zoom[open]) { overflow: hidden; }
 }
 .desk-sources { margin-top: 14px; font-size: .91rem; }
 .desk-history { display: flex; align-items: center; gap: 12px; margin: 0 var(--pad); font-size: .86rem; }
+.desk-display nav small { width: 100%; color: #b9c3df; }
+.desk-terminal {
+  font: 500 clamp(.86rem, 2.5vw, 1rem)/1.6 var(--mono);
+  color: #caf6d8;
+  white-space: pre-wrap;
+}
+.desk-terminal .desk-prompt {
+  margin: 0 0 12px;
+  padding: 0;
+  background: none;
+  color: #fffaf1;
+  font-size: inherit;
+}
+.desk-terminal .desk-prompt::before { content: "~/desk $ "; color: #ffdaa4; }
+.desk-terminal p:last-child::after { content: " ▋"; color: #84edac; }
 .desk-thinking { color: #c7d1f2; }
 .desk-thinking span { letter-spacing: 4px; margin-left: 10px; }
 .desk-display form { padding: 8px var(--pad) 22px; flex: none; }

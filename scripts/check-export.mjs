@@ -88,7 +88,7 @@ console.log("Static export OK: home, projects, notes, labs, now, 404, SEO, and h
 for (const entry of [home, content("about/index.html")]) assert.ok(entry.includes('href="/labs/#ask-malay"'));
 assert.match(content("labs/index.html"), /id="ask-malay"/);
 for (const page of [home, content("about/index.html"), content("labs/index.html")]) {
-  assert.doesNotMatch(page, /Powered by KeyKing SDK|generativelanguage\.googleapis|x-goog-api-key|ASK_GEMINI_API_KEY|ASK_MERCURY_TEST_KEY/i);
+  assert.doesNotMatch(page, /Powered by KeyKing SDK|generativelanguage\.googleapis|x-goog-api-key|ASK_GEMINI_API_KEY|ASK_MERCURY_API_KEY|api\.inceptionlabs\.ai|ASK_MERCURY_TEST_KEY/i);
 }
 assert.ok(!existsSync("out/ask-malay-demo.js"));
 assert.match(content("labs/index.html"), /Mock providers/);

@@ -28,6 +28,19 @@ export async function fixture({overrides={},edgeLimit=100,useLegacy=false}={}) {
     },
     outboundService:async req=>{
       const data = await req.json();
+      if (req.url === "https://api.inceptionlabs.ai/v1/chat/completions") {
+        const question = data.messages[1].content;
+        calls.push({
+          request:req.method === "POST" && req.headers.get("authorization") === "Bearer " + overrides.ASK_MERCURY_API_KEY
+            && !req.headers.has("x-goog-api-key"),
+          body:data.model === "mercury-3" && data.reasoning_effort === "instant" && data.max_tokens === 64
+            && data.response_format.json_schema.schema.properties.id.enum.includes("bio")
+            && data.messages.length === 2 && data.messages[0].content.includes("Jamnagar"),
+        });
+        if (question === "HTTP 401") return Response.json({}, {status:401});
+        const reply = {id:question === "Bad citation" ? "alien" : "bio"};
+        return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(reply)}}]});
+      }
       const q = data.contents?.[0].parts?.[0].text;
       const config = data.generationConfig;
       calls.push({

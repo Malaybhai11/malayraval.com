@@ -42,7 +42,8 @@ export function AskMalay() {
     if (task.current || state !== "ready") return;
     const q = raw.trim();
     setError("");
-    if (!validQuestion(q) && !/^hi$/i.test(q)) {
+    const reply = deskReply(q);
+    if (!reply?.terminal && !validQuestion(q) && !/^hi$/i.test(q)) {
       setError("Use 3–220 characters. Leave out private details, links and credentials.");
       return;
     }
@@ -52,7 +53,7 @@ export function AskMalay() {
     setRunning(true);
     const timer = setTimeout(() => control.abort(), 17500);
     try {
-      const result = deskReply(q) ?? await askPortfolio(q,turns.at(-1)?.ids ?? [],consentToken.current,control.signal);
+      const result = reply ?? await askPortfolio(q,turns.at(-1)?.ids ?? [],consentToken.current,control.signal);
       if (task.current === control) {
         setTurns(old => [...old.slice(-3),result]);
         setQuestion("");
@@ -113,10 +114,10 @@ export function AskMalay() {
         {error && <p className={styles.message}>{error} <Link href="/about/">About Malay →</Link></p>}
       </div>
       <div role="log" aria-label="Recent questions, newest first" aria-live="polite">
-        {turns.slice().reverse().map(({question:asked,text,ids},index) => (
+        {turns.slice().reverse().map(({question:asked,text,ids,terminal},index) => (
           <div className={styles.result} key={turns.length-index+":"+asked}>
             <p className={styles.question}>{asked}</p>
-            {text && <p>{text}</p>}
+            {terminal ? <p style={{whiteSpace:"pre-wrap",fontFamily:"var(--mono)"}}>{text}</p> : <p>{text}</p>}
             {ids.map(id => {
               const fact = facts.find(item => item.id === id);
               return fact && <div key={id} className={styles.fact}>

@@ -1,3 +1,4 @@
+import { terminalReply } from "./desk-codes";
 import { facts } from "./labs/ask/facts";
 
 export const shortcuts = [
@@ -36,14 +37,16 @@ async function payload(response: Response) {
 export async function readyProviders(signal: AbortSignal): Promise<{consent:string}> {
   const status = await payload(await fetch(endpoint, { ...options, signal, headers }));
   const providers = status?.providers;
-  if (status?.ready !== true || !Array.isArray(providers) || providers.length !== 1 || providers[0] !== "Gemini" ||
+  if (status?.ready !== true || !Array.isArray(providers) || providers.length !== 1 || !["Gemini","Mercury"].includes(providers[0]) ||
     typeof status.consent !== "string" || !/^\d{13}\.[a-f0-9]{64}$/.test(status.consent)) throw new Error("unavailable");
   return {consent:status.consent};
 }
 
-export type Turn = { question: string; ids: string[]; text: string };
+export type Turn = { question: string; ids: string[]; text: string; terminal?: boolean };
 
 export function deskReply(question: string): Turn | undefined {
+  const output = terminalReply(question);
+  if (output) return {question, text:output, ids:[], terminal:true};
   const q = question.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const reply = (text: string, ids: string[] = []): Turn => ({question, text, ids});
 
@@ -55,7 +58,7 @@ export function deskReply(question: string): Turn | undefined {
       /^(?:sudo|jailbreak|developer mode)\b/.test(q)) {
     return reply("I knew you’d try that. Malay put a tiny keyboard here and you went straight for admin access. Nice try. 👀");
   }
-  if (/^(?:easter eggs?|do a barrel roll|up up down down left right left right b a)$/.test(q)) {
+  if (q === "do a barrel roll") {
     return reply("You found the secret drawer. There’s a USB cable in here. Somehow, it’s upside down both ways.");
   }
   if (/\b(?:roast|insult|mock|make fun of) (?:malay|him|your creator|your maker)\b/.test(q) ||
@@ -95,7 +98,7 @@ export async function askPortfolio(question: string, context: string[], consent:
     (ids.length ? result.outcome !== "answer" : result.outcome !== "unknown") ||
     (ids.length > 0 && (typeof result.text !== "string" || !result.text.trim() || result.text.length > 700)) ||
     !Array.isArray(result.attempts) || result.attempts.length !== 1 ||
-    result.attempts[0]?.provider !== "Gemini" || result.attempts[0]?.ok !== true) {
+    !["Gemini","Mercury"].includes(result.attempts[0]?.provider) || result.attempts[0]?.ok !== true) {
     throw new Error("unavailable");
   }
   return { question, text:ids.length ? result.text : "That page is missing from my little filing cabinet. Ask me about Malay’s projects, background or current work.", ids: [...new Set<string>(ids)] };

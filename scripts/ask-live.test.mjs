@@ -120,3 +120,26 @@ test("a valid Gemini response beyond the retired four-second cutoff still works"
     assert.equal(f.calls.length,1);
   } finally {await f.dispose()}
 });
+
+test("Mercury uses its own pilot, credentials and validated sources", async () => {
+  const pilot = {
+    ASK_ROUTE_POLICY:"mercury-direct-v1", ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no",
+    ASK_LIMITED_PILOT:"mercury-direct-v1,25/day,250/month",
+  };
+  const missing = await fixture({overrides:pilot});
+  try {
+    assert.equal((await missing.request()).status,503);
+    assert.equal(missing.calls.length,0);
+  } finally { await missing.dispose(); }
+  const f = await fixture({overrides:{...pilot,ASK_MERCURY_API_KEY:"sk_"+"a".repeat(64)}});
+  try {
+    assert.deepEqual((await (await f.request()).json()).providers,["Mercury"]);
+    const answer = await (await f.request("Who is Malay?")).json();
+    assert.deepEqual(answer.ids,["bio"]);
+    assert.deepEqual(answer.attempts,[{provider:"Mercury",model:"mercury-3",ok:true}]);
+    assert.equal((await f.request("Bad citation")).status,503);
+    assert.equal((await f.request("HTTP 401")).status,503);
+    assert.equal(f.calls.length,3);
+    assert.ok(f.calls.every(call=>call.request && call.body));
+  } finally { await f.dispose(); }
+});

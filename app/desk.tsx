@@ -149,7 +149,7 @@ export function Workstation() {
     if (mode === "answer" && window.matchMedia("(pointer:fine)").matches) {
       composer.current?.focus({preventScroll:true});
     }
-  }, [mode, offset]);
+  }, [mode, offset, turn]);
 
   function expand() {
     const dialog = monitor.current!;
@@ -237,12 +237,13 @@ export function Workstation() {
 
   async function request() {
     if (pending.current) return;
+    const reply = deskReply(question);
+    if (reply?.terminal) return showAnswer(reply);
     if (!validQuestion(question) && !/^hi$/i.test(question)) {
       setInvalid(true);
       composer.current?.focus();
       return;
     }
-    const reply = deskReply(question);
     if (reply) return showAnswer(reply);
     const control = new AbortController();
     pending.current = control;
@@ -384,7 +385,9 @@ export function Workstation() {
           </header>
           {mode === "shortcuts" ? (
             <nav aria-label="Quick links">{shortcuts.map(route =>
-              <a key={route.name} href={route.path}>{route.name} ↗</a>)}</nav>
+              <a key={route.name} href={route.path}>{route.name} ↗</a>)}
+              <small>Hidden files? Try <code>ls -a</code> on the desk.</small>
+            </nav>
           ) : <>
             <div className="desk-transcript" ref={transcript} aria-live="polite">
               {mode === "busy" && <>
@@ -394,7 +397,7 @@ export function Workstation() {
               {mode === "closed" && <p>Chat is offline. <a href="/about/">About Malay ↗</a></p>}
               {mode === "limited" && <p>Chat limit reached. Try again later.</p>}
               {mode === "failed" && <p>Couldn’t get an answer. Try sending again.</p>}
-              {mode === "answer" && turn && <article key={offset}>
+              {mode === "answer" && turn && <article key={turn.question} className={turn.terminal ? "desk-terminal" : undefined}>
                 <p className="desk-prompt">{turn.question}</p>
                 <p>{turn.text}</p>
                 {turn.ids.length > 0 && (
@@ -420,7 +423,7 @@ export function Workstation() {
               <div className="desk-reply">
                 <input ref={composer} aria-label="Your question" aria-describedby="desk-consent"
                   value={busy ? "" : text} readOnly={busy} maxLength={limit} autoComplete="off"
-                  placeholder={mode === "busy" ? "Waiting for an answer…" : turn ? "Ask a follow-up…" : "Ask about Malay…"}
+                  placeholder={mode === "busy" ? "Waiting for an answer…" : turn?.terminal ? "Enter a command or question…" : turn ? "Ask a follow-up…" : "Ask about Malay…"}
                   onChange={event => edit(event.target.value)} />
                 <button type="submit" disabled={busy}>
                   {mode === "closed" || mode === "limited" ? "Retry" : "Send ↵"}

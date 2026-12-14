@@ -49,30 +49,32 @@ The desk handles greetings and general opinions locally. If live chat fails,
 it can surface a matching excerpt from the public portfolio.
 
 Only with explicit owner approval and all gates satisfied can worker/ask.ts
-make a single server-side native Gemini 3.8 Flash generateContent request.
+make one server-side request to Mercury 3 or Gemini 3.8 Flash.
 It never retries or rotates providers. The server returns plain text with
 allowlisted source IDs and discards reasoning, invalid output and raw errors.
 The authenticated disclosure expires within ten minutes or on a credential,
 model, policy, signing-key or expiry change. Send shares the current question,
-public facts and up to two prior source IDs with Google. Google may retain
+public facts and up to two prior source IDs with the selected provider. It may retain
 these; never send sensitive data. No previous prompt text or app chat logs.
 
-- Store ASK_GEMINI_API_KEY as an encrypted Worker secret. Only if absent,
+- For mercury-direct-v1, store ASK_MERCURY_API_KEY as an encrypted Worker
+  secret. Inception ends API service after December 28, 2026.
+- For gemini-direct-v1, store ASK_GEMINI_API_KEY as an encrypted Worker secret. Only if absent,
   the transitional ASK_MERCURY_TEST_KEY binding accepts a Google-format
   credential. A malformed primary fails closed; no provider fallback.
 - Use a separate encrypted ASK_CONSENT_KEY (32 random bytes as lowercase hex).
   Never put either secret in Git, browser code, build logs or a public variable.
 - After validating provider policies and spend controls, activation requires
-  ASK_ROUTE_POLICY=gemini-direct-v1, ASK_ENABLED=yes, ASK_APPROVED_UNTIL
+  ASK_ROUTE_POLICY set to the selected policy, ASK_ENABLED=yes, ASK_APPROVED_UNTIL
   (UTC YYYY-MM-DDTHH:MM:SSZ up to 31 days ahead), and
   ASK_PROVIDER_SPEND_CAP_CONFIRMED=yes. Without a provider cap, only a
   separately authorized pilot (at most 48 hours, ASK_LIMITED_PILOT set to
-  gemini-direct-v1,25/day,250/month and cap confirmation no) is eligible.
+  the policy followed by `,25/day,250/month` and cap confirmation no) is eligible.
   An app quota is not a financial cap. No approval is implied by this code.
 - Keep both edge gates (3/visitor and 15/location per minute per operation),
   existing singleton/migration, and 25 questions/day, 250/month UTC budget.
   The same transaction reserves one question and one upstream call, failures
-  included. Readiness checks never invoke Google. No prompts, IPs or
+  included. Readiness checks never invoke either provider. No prompts, IPs or
   credentials are passed to the global counter. Do not reset reservations.
 - `npm run ask:test` exercises the production entry point with intercepted
   egress, synthetic inputs and SQLite. After approved activation, verify

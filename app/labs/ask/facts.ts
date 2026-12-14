@@ -26,5 +26,5 @@ export const facts = [
 export const maxQuestion = 220;
 export function validQuestion(q: unknown): q is string {
   return typeof q === "string" && q.trim().length >= 3 && q.length <= maxQuestion &&
-    !/[\u0000-\u001f\u007f]|https?:\/\/|@|(?:sk-|gsk_|kk_vault_|bearer\s+|AIza[\w-]{20}|AQ\.[\w.-]{16})|\d{7,}/i.test(q);
+    !/[\u0000-\u001f\u007f]|https?:\/\/|@|(?:sk-|sk_[a-z0-9]{16,}|gsk_|kk_vault_|bearer\s+|AIza[\w-]{20}|AQ\.[\w.-]{16})|\d{7,}/i.test(q);
 }

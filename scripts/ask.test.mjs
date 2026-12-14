@@ -7,7 +7,7 @@ async function load(entry) {
   return import("data:text/javascript;base64,"+Buffer.from(result.outputFiles[0].contents).toString("base64"));
 }
 const {default:handler}=await load("worker/ask.ts");
-const {generate}=await load("worker/gemini.ts");
+const {generate}=await load("worker/generate.ts");
 const {issueConsent,verifyConsent}=await load("worker/consent.ts");
 const {deskReply}=await load("app/desk-ask.ts");
 
@@ -18,6 +18,9 @@ test("the desk handles playful detours locally and leaves specific feedback for 
   assert.match(deskReply("Roast Malay").text, /text box/);
   assert.match(deskReply("Malay is a bad engineer").text, /What broke/);
   assert.match(deskReply("Explain Pythagoras").text, /Wrong desk/);
+  assert.match(deskReply("ls -a").text, /drawer/);
+  assert.match(deskReply("sudo please").text, /ACCESS GRANTED/);
+  assert.equal(deskReply("git log of KeyKing"), undefined);
   assert.equal(deskReply("Why did Malay build KeyKing?"), undefined);
   assert.equal(deskReply("How does KeyKing handle bad responses?"), undefined);
   assert.equal(deskReply("What are Malay’s weaknesses as an engineer?"), undefined);
@@ -38,7 +41,7 @@ test("Ask Malay rejects missing opt-in, malformed input and arbitrary routes", a
   assert.equal((await handler.fetch(req(q),{})).status,503);
   assert.equal((await handler.fetch(req(q,"https://example.org"),env)).status,403);
   for(const body of [{...q,model:"override"},{...q,context:["fake"]},{...q,context:["bio","now","campus"]},
-    {question:"x".repeat(2000)},{question:"person@example.com"},{question:env.ASK_GEMINI_API_KEY}]) {
+    {question:"x".repeat(2000)},{question:"person@example.com"},{question:env.ASK_GEMINI_API_KEY},{question:"sk_"+"b".repeat(64)}]) {
     assert.equal((await handler.fetch(req(body),env)).status,400);
   }
   for(const name of ["ASK_PER_LOCATION","ASK_PER_VISITOR","ASK_GLOBAL_BUDGET","ASK_CONSENT_KEY"]) {
