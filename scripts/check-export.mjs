@@ -5,7 +5,7 @@ const content = (file) => readFileSync("out/" + file, "utf8");
 const home = content("index.html");
 assert.match(home, /<h1[^>]*>Malay Raval<\/h1>/);
 assert.match(home, /explain a payslip/);
-assert.match(home, /shows its work/);
+assert.match(home, /Ask my desk\./);
 assert.ok(home.includes("/fonts/nunito-sans-latin.woff2"));
 const nunito = readFileSync("out/fonts/nunito-sans-latin.woff2");
 assert.equal(nunito.subarray(0, 4).toString(), "wOF2");
@@ -17,7 +17,7 @@ assert.equal(profile["@type"], "ProfilePage");
 assert.equal(profile.mainEntity.name, "Malay Raval");
 assert.equal(profile.mainEntity.url, "https://malayraval.com/");
 assert.equal(profile.mainEntity.sameAs.length, 2);
-assert.match(home, /href="#featured-lab"/);
+assert.match(home, /href="\/labs\/#keyking"/);
 assert.match(home, /id="featured-lab"/);
 assert.doesNotMatch(home, /class="studio"|letter-contact/);
 assert.equal(profile.mainEntity.image, undefined);
@@ -40,7 +40,7 @@ assert.match(home, /https:\/\/malayraval\.com\/social\.png/);
 const slugs = ["keyking", "marshell", "ledgion-hrms", "ledgion-campus", "synapse"];
 assert.match(home, /class="signature" role="img" aria-label="Malay Raval"/);
 assert.equal((home.match(/class="link-preview-card"/g) || []).length, 3);
-assert.equal((home.match(/class="project-plane"/g) || []).length, slugs.length);
+assert.equal((home.match(/class="close-up close-up-[a-z-]+"/g) || []).length, slugs.length);
 for (const slug of slugs) {
   assert.ok(home.includes("/projects/" + slug + "/"), "Missing project link: " + slug);
   assert.match(content("projects/" + slug + "/index.html"), /What I built/);
@@ -60,7 +60,7 @@ assert.match(content("projects/marshell/index.html"), /https:\/\/github\.com\/Ma
 assert.match(content("notes/index.html"), /Build notes/i);
 assert.match(home, /href="\/labs\/"/);
 assert.match(home, /href="\/now\/"/);
-assert.match(home, /Try KeyKing failover/);
+assert.doesNotMatch(home, /Try KeyKing failover|Both unavailable|Provider scenario/);
 assert.match(content("labs/index.html"), /From raw punches to review/);
 assert.match(content("labs/index.html"), /Both unavailable/);
 assert.match(content("now/index.html"), /<time dateTime="2026-12-11"/i);
@@ -84,3 +84,14 @@ assert.match(content("robots.txt"), /https:\/\/malayraval\.com\/sitemap\.xml/);
 assert.match(content("_headers"), /X-Content-Type-Options: nosniff/);
 assert.equal(readFileSync("out/social.png").subarray(1,4).toString(),"PNG");
 console.log("Static export OK: home, projects, notes, labs, now, 404, SEO, and headers.");
+
+for (const entry of [home, content("about/index.html")]) assert.ok(entry.includes('href="/labs/#ask-malay"'));
+assert.match(content("labs/index.html"), /id="ask-malay"/);
+for (const page of [home, content("about/index.html"), content("labs/index.html")]) {
+  assert.doesNotMatch(page, /Powered by KeyKing SDK|generativelanguage\.googleapis|x-goog-api-key|ASK_GEMINI_API_KEY|ASK_MERCURY_TEST_KEY/i);
+}
+assert.ok(!existsSync("out/ask-malay-demo.js"));
+assert.match(content("labs/index.html"), /Mock providers/);
+
+assert.match(content("labs/index.html"), /Checking chat availability/);
+assert.doesNotMatch(content("labs/index.html"), /SDK runs locally|Use live AI|ask-malay-demo\.js/);

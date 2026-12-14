@@ -1,48 +1,63 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MailPill, DeskIcons, Workstation } from "./desk";
+import "./folio.css";
 import { email, github, linkedin } from "./data";
 import { jsonLd, profilePage } from "./profile";
 import { notes } from "./notes/data";
+import { ProjectViewer } from "./project-viewer";
 import { Work } from "./work";
 import { LinkPreview } from "./link-preview";
-import { FailoverDemo } from "./labs/demos";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function Home() {
   return (
-    <main id="content" className="wrap home">
+    <main id="content" className="wrap home folio">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(profilePage("/")) }} />
-      <section className="intro-section" aria-labelledby="name">
-        <div className="identity">
-          <p className="identity-meta">Software developer <span aria-hidden="true">/</span> Jamnagar, India</p>
-          <h1 id="name">Malay Raval</h1>
+      <MailPill />
+      <section className="desk-intro" aria-labelledby="name">
+        <p className="desk-lead">Want to know what I build?<br /><span>Ask my desk.</span></p>
+        <p className="desk-caption"><span>Type a question about my work, or a project name to open it.</span>
+          <span id="desk-privacy">AI chat may retain questions. Leave out private details.</span></p>
+        <div className="desk-stage">
+          <Workstation />
+          <span className="desk-scrawl" aria-hidden="true">
+            <span>Try KeyKing</span><span>Tap to type</span>
+            <svg viewBox="0 0 102 46" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+              <path pathLength="1" d="M3 2c14 39 62 39 56 19-6-23-33 28 38 17m-10-7 11 7-12 6"/>
+            </svg>
+          </span>
+          <Link href="/about/" className="desk-badge">
+            Hi, I’m <h1 id="name">Malay Raval</h1>
+            <span aria-hidden="true">↗</span>
+          </Link>
         </div>
-        <p className="manifesto">I like software that <em>shows its work.</em></p>
-        <p className="bio">
-          I build <LinkPreview href="https://ledgion.in/" slug="ledgion-hrms">Ledgion</LinkPreview> to help HR teams explain a payslip down to the original punch.{" "}
-          <LinkPreview href="/projects/keyking/" slug="keyking">KeyKing</LinkPreview> tells me which AI provider answered.{" "}
-          <LinkPreview href="/projects/marshell/" slug="marshell">Marshell</LinkPreview> lets me watch my coding agents work side by side.
+        <a className="desk-down" href="#about" aria-label="More about me">↓</a>
+      </section>
+
+      <section id="about" className="desk-story" aria-label="What I build">
+        <p className="desk-hint">What I build</p>
+        <p className="desk-statement">
+          I build <LinkPreview href="https://ledgion.in/" slug="ledgion-hrms">Ledgion</LinkPreview> to help HR teams explain a payslip.{" "}
+          <LinkPreview href="/projects/keyking/" slug="keyking">KeyKing</LinkPreview> shows which AI provider answered.{" "}
+          <LinkPreview href="/projects/marshell/" slug="marshell">Marshell</LinkPreview> puts coding agents side by side.
         </p>
         <div className="social-links">
-          <Link href="/about/">About me <span aria-hidden="true">→</span></Link>
-          <Link href="/now/"><span className="now-long">What I’m working on</span><span className="now-short">Now</span> <span aria-hidden="true">→</span></Link>
+          <Link href="/labs/#ask-malay">Ask Malay <span aria-hidden="true">→</span></Link>
+          <Link href="/about/">About me</Link>
           <a href={github}>GitHub <span aria-hidden="true">↗</span></a>
           <a href={linkedin}>LinkedIn <span aria-hidden="true">↗</span></a>
         </div>
       </section>
 
-      <section id="work" className="section" aria-labelledby="work-heading">
-        <Work />
+      <section id="work" className="section desk-show" aria-labelledby="viewer-heading">
+        <h2 id="viewer-heading">From my desktop <span>to yours.</span></h2>
+        <ProjectViewer />
       </section>
 
-      <section id="featured-lab" className="section split" aria-labelledby="featured-lab-heading">
-        <div>
-          <h2 id="featured-lab-heading">Try KeyKing failover</h2>
-          <p className="lab-home-intro">What happens when a provider hits a rate limit? Follow a request through the SDK without using a real API key.</p>
-          <Link className="text-link" href="/labs/">All demos <span aria-hidden="true">→</span></Link>
-        </div>
-        <FailoverDemo />
+      <section id="projects" className="section" aria-labelledby="work-heading">
+        <Work />
       </section>
 
       <section id="notes" className="section" aria-labelledby="notes-heading">
@@ -63,10 +78,11 @@ export default function Home() {
         </ul>
       </section>
 
-      <section id="about" className="section split contact-section" aria-labelledby="contact-heading">
-        <h2 id="contact-heading">Get in touch</h2>
-        <div id="contact">
-          <p>Which tool do you keep open all day? What do you wish it did differently? I’d love to hear about it.</p>
+      <section id="contact" className="section desk-contact" aria-labelledby="contact-heading">
+        <h2 id="contact-heading">What’s on <span>your desktop?</span></h2>
+        <p>Tell me about the tool you keep open all day, and what you wish it did differently.</p>
+        <DeskIcons />
+        <div>
           <a className="contact-link" href={"mailto:" + email}>{email} <span aria-hidden="true">↗</span></a>
         </div>
       </section>

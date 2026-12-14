@@ -30,6 +30,9 @@ export default function AboutPage() {
         <p className="eyebrow">About</p>
         <h1>Malay Raval</h1>
         <p className="intro">I’m a software developer from Jamnagar, India. I build business software at <a className="text-link" href="https://ledgion.in/">Ledgion</a> and work on open-source tools for developers.</p>
+        <div className="hero-actions" style={{marginTop:"1rem"}}>
+          <Link className="primary" href="/labs/#ask-malay">Ask about my work →</Link>
+        </div>
       </header>
       <div className="note-prose">
         <section>

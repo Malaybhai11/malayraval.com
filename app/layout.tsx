@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { github, linkedin, origin } from "./data";
 import "./site.css";
+import { KeyKingHandoff } from "./keyking-handoff";
 import { Signature } from "./signature";
 
 const description = "Malay Raval is a software developer in Jamnagar, India. Explore Ledgion, KeyKing and Marshell through working demos, project screenshots and engineering notes.";
@@ -21,13 +22,15 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
   return (
     <html lang="en">
     <head>
+      <link rel="preload" href="/fonts/field-serif.woff" as="font" type="font/woff" crossOrigin="anonymous" />
       <link rel="preload" href="/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
     </head>
     <body id="top">
       <a className="skip" href="#content">Skip to content</a>
+      <KeyKingHandoff />
       <header className="site-header wrap">
         <Link className="brand" href="/" aria-label="Malay Raval home">
-          <span className="brand-mark" aria-hidden="true">mr<span>.</span></span>
+          <Signature />
         </Link>
         <nav aria-label="Main navigation">
           <Link href="/#work">Work</Link>
