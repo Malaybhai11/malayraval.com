@@ -68,16 +68,23 @@ export default {
 
     const ip = req.headers.get("CF-Connecting-IP");
     const now = Date.now();
-    const until = Date.parse(env.ASK_APPROVED_UNTIL ?? "");
     const policy = env.ASK_ROUTE_POLICY;
     if (policy !== "gemini-direct-v1" && policy !== "mercury-direct-v1") return unavailable();
+    // A separately approved recurring Mercury route keeps the existing
+    // expanded-pilot budget and shutdown switch, but has no calendar expiry.
+    const recurring = env.ASK_APPROVED_UNTIL === "no-expiry" &&
+      policy === "mercury-direct-v1" && env.ASK_LIMITED_PILOT === expandedPilot &&
+      env.ASK_PROVIDER_SPEND_CAP_CONFIRMED === "no";
+    const until = recurring ? Infinity : Date.parse(env.ASK_APPROVED_UNTIL ?? "");
     const pilot = (env.ASK_LIMITED_PILOT === policy + ",25/day,250/month" ||
       (policy === "mercury-direct-v1" && env.ASK_LIMITED_PILOT === expandedPilot)) &&
       env.ASK_PROVIDER_SPEND_CAP_CONFIRMED === "no" && until - now <= 2 * 86400000;
     if (!ip || env.ASK_ENABLED !== "yes" ||
-        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(env.ASK_APPROVED_UNTIL ?? "") ||
-        !(until > now && until - now <= 31 * 86400000) ||
-        (!pilot && env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes") ||
+        (!recurring && (
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(env.ASK_APPROVED_UNTIL ?? "") ||
+          !(until > now && until - now <= 31 * 86400000) ||
+          (!pilot && env.ASK_PROVIDER_SPEND_CAP_CONFIRMED !== "yes")
+        )) ||
         !env.ASK_CONSENT_KEY || !/^[a-f0-9]{64}$/.test(env.ASK_CONSENT_KEY) ||
         !env.ASK_PER_VISITOR || !env.ASK_PER_LOCATION || !env.ASK_GLOBAL_BUDGET) return unavailable();
     try {

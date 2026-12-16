@@ -70,6 +70,11 @@ these; never send sensitive data. No previous prompt text or app chat logs.
   separately authorized pilot (at most 48 hours, ASK_LIMITED_PILOT set to
   the policy followed by `,25/day,250/month` and cap confirmation no) is eligible.
   An app quota is not a financial cap. No approval is implied by this code.
+- With explicit owner approval for recurring public Mercury use, set
+  `ASK_APPROVED_UNTIL=no-expiry` instead of a UTC timestamp. This only
+  works with `mercury-direct-v1,100/day,250/month` and the existing
+  Mercury configuration. It is not a provider spending cap. Consent
+  still expires after 10 minutes. Set `ASK_ENABLED=no` to pause chat.
 - Keep both edge gates (3/visitor and 15/location per minute per operation),
   existing singleton/migration, and 250 questions/month UTC budget. The daily limit is 25 unless the owner
   authorizes the Mercury pilot with `mercury-direct-v1,100/day,250/month`.

@@ -152,10 +152,11 @@ test("Mercury uses its own pilot, credentials and validated sources", async () =
   } finally { await f.dispose(); }
 });
 
-test("the expanded Mercury pilot stops at 100 reservations", async () => {
+for (const mode of ["dated", "no-expiry"]) test(`the expanded Mercury route stops at 100 reservations (${mode})`, async () => {
   const f = await fixture({edgeLimit:150, overrides:{
     ASK_ROUTE_POLICY:"mercury-direct-v1", ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no",
-    ASK_LIMITED_PILOT:"mercury-direct-v1,100/day,250/month", ASK_MERCURY_API_KEY:"sk_"+"b".repeat(64),
+    ASK_LIMITED_PILOT:"mercury-direct-v1,100/day,250/month",
+    ASK_APPROVED_UNTIL:mode === "dated" ? expiry() : mode, ASK_MERCURY_API_KEY:"sk_"+"b".repeat(64),
   }});
   try {
     await f.request();
@@ -168,4 +169,24 @@ test("the expanded Mercury pilot stops at 100 reservations", async () => {
     assert.equal(statuses.filter(status => status === 429).length,2);
     assert.equal(f.calls.length,100);
   } finally { await f.dispose(); }
+});
+
+test("no expiry requires exact expanded Mercury configuration and normal gates", async () => {
+  const recurring = {
+    ASK_APPROVED_UNTIL:"no-expiry", ASK_ROUTE_POLICY:"mercury-direct-v1",
+    ASK_PROVIDER_SPEND_CAP_CONFIRMED:"no", ASK_LIMITED_PILOT:"mercury-direct-v1,100/day,250/month",
+    ASK_MERCURY_API_KEY:"sk_"+"b".repeat(64),
+  };
+  for (const invalid of [
+    {ASK_ENABLED:"no"}, {ASK_ROUTE_POLICY:"gemini-direct-v1"},
+    {ASK_LIMITED_PILOT:"mercury-direct-v1,101/day,250/month"},
+    {ASK_MERCURY_API_KEY:""}, {ASK_CONSENT_KEY:"invalid"},
+    {ASK_APPROVED_UNTIL:""}, {ASK_PROVIDER_SPEND_CAP_CONFIRMED:"yes"},
+  ]) {
+    const f = await fixture({overrides:{...recurring,...invalid}});
+    try {
+      assert.equal((await f.request()).status,503);
+      assert.equal(f.calls.length,0);
+    } finally { await f.dispose(); }
+  }
 });
