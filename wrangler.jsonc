@@ -4,6 +4,7 @@
   "compatibility_date": "2026-12-11",
   "main": "worker/ask.ts",
   "keep_vars": true,
+  "vars": { "ASK_APPROVED_UNTIL": "no-expiry" },
   "ratelimits": [
     {"name":"ASK_PER_VISITOR","namespace_id":"842301","simple":{"limit":3,"period":60}},
     {"name":"ASK_PER_LOCATION","namespace_id":"842302","simple":{"limit":15,"period":60}}
